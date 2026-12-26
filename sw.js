@@ -1,4 +1,4 @@
-const CACHE_NAME = "santi-world-v2";
+const CACHE_NAME = "santi-world-v3";
 
 const CORE = [
   "./",
@@ -11,8 +11,14 @@ const CORE = [
   "./shared/store.js",
   "./shared/voice.js",
   "./shared/hub_bg.webp",
+  "./shared/music/bgm_adventure.mp3",
+  "./shared/music/bgm_wonder.mp3",
   "./games/kart/index.html",
   "./games/numberblocks/index.html",
+  "./games/numberblocks/js/nb_3d.bundle.js",
+  "./games/numberblocks/assets/sky_meadow.webp",
+  "./games/numberblocks/assets/sky_sunset.webp",
+  "./games/numberblocks/assets/sky_space.webp",
   "./games/drawing/index.html"
 ];
 
