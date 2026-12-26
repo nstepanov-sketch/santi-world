@@ -432,16 +432,16 @@
         <span class="m-target-num" id="missionTarget">5</span>
         <span class="m-word" id="missionWord">ПЯТЬ</span>
       </div>
-      <span class="m-ready-chip" id="missionReady">На мост!</span>
+      <button class="m-ready-chip" id="missionReady" type="button" style="border:none; cursor:pointer;">На мост! →</button>
       <button class="speak-orb" id="btnSpeak" type="button" aria-label="Послушать задание">
         <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5.5a9.5 9.5 0 0 1 0 13"/></svg>
       </button>
     </div>
   </div>
 
-  <!-- BOTTOM TACTILE 3D NUMBERBLOCKS SPAWN DOCK -->
+  <!-- BOTTOM TACTILE 3D NUMBERBLOCKS DOCK (1-10 hidden during standard math Missions so Santi solves the puzzle!) -->
   <footer class="dock-wrap">
-    <div class="dock">
+    <div class="dock" id="nbDock">
       <div class="num-grid" id="numGrid">
         <button class="nb-btn nb-1"  data-val="1"  type="button">1</button>
         <button class="nb-btn nb-2"  data-val="2"  type="button">2</button>
@@ -454,7 +454,7 @@
         <button class="nb-btn nb-9"  data-val="9"  type="button">9</button>
         <button class="nb-btn nb-10" data-val="10" type="button">10</button>
       </div>
-      <div class="dock-sep"></div>
+      <div class="dock-sep" id="dockSep"></div>
       <div class="tool-group">
         <button class="tool-btn" id="btnSplit" type="button">
           <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
@@ -495,6 +495,9 @@
       const elHint = document.getElementById("missionHint");
       const elTarget = document.getElementById("missionTarget");
       const elWord = document.getElementById("missionWord");
+      const elReadyBtn = document.getElementById("missionReady");
+      const elNumGrid = document.getElementById("numGrid");
+      const elDockSep = document.getElementById("dockSep");
       const elStars = document.getElementById("starCount");
       const elThemeIcon = document.getElementById("themeIconWrap");
       const elThemeLabel = document.getElementById("themeLabel");
@@ -523,6 +526,11 @@
           elThemeIcon.innerHTML = tm.svg;
           elThemeLabel.textContent = tm.short;
 
+          // Only show 1-10 spawn dock in Sandbox mode OR Big-Number (>10) builder missions!
+          const showSpawnDock = s.mode === "sandbox" || (s.mode === "mission" && s.mission && s.mission.target > 10);
+          elNumGrid.style.display = showSpawnDock ? "" : "none";
+          elDockSep.style.display = showSpawnDock ? "" : "none";
+
           if (s.mode === "mission") {
             elMissionWrap.style.display = "";
             elLvl.textContent = `${s.missionIdx + 1}/${s.missionTotal}`;
@@ -546,6 +554,7 @@
         btnSplit.addEventListener("click", () => app.toggleSplit());
         btnReset.addEventListener("click", () => app.resetStage());
         btnSpeak.addEventListener("click", () => app.speakBanner());
+        elReadyBtn.addEventListener("click", () => app.sendMatchingToBridge());
 
         document.querySelectorAll("#numGrid .nb-btn").forEach((btn) => {
           btn.addEventListener("click", () => {

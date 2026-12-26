@@ -422,6 +422,15 @@
       <div class="cup-grid" id="cupGrid"></div>
       <div class="kart-grid" id="kartGrid"></div>
 
+      <div style="margin-bottom:16px;">
+        <div style="font-size:12.5px; font-weight:700; color:#94a3b8; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em;">Скорость гонки</div>
+        <div class="segmented" id="speedSeg">
+          <button class="seg-btn active" data-speed="slow" type="button">Спокойно</button>
+          <button class="seg-btn" data-speed="normal" type="button">Обычно</button>
+          <button class="seg-btn" data-speed="fast" type="button">Быстро</button>
+        </div>
+      </div>
+
       <button class="btn-3d gold" id="btnStartRace" type="button" style="width:100%; font-size:19px;">
         ПОЕХАЛИ!
       </button>
@@ -509,7 +518,15 @@
           kartGrid.querySelectorAll("[data-kart]").forEach((btn) => {
             btn.addEventListener("click", () => app.selectOrBuyKart(btn.dataset.kart));
           });
+
+          document.querySelectorAll("#speedSeg .seg-btn").forEach((btn) => {
+            btn.classList.toggle("active", btn.dataset.speed === s.speedMode);
+          });
         }
+
+        document.querySelectorAll("#speedSeg .seg-btn").forEach((btn) => {
+          btn.addEventListener("click", () => app.setSpeedMode(btn.dataset.speed));
+        });
 
         app.onHudUpdate((s) => {
           lastState = s;

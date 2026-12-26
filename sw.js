@@ -1,4 +1,4 @@
-const CACHE_NAME = "santi-world-v4";
+const CACHE_NAME = "santi-world-v5";
 
 const CORE = [
   "./",
@@ -23,7 +23,8 @@ const CORE = [
   "./games/numberblocks/assets/sky_meadow.webp",
   "./games/numberblocks/assets/sky_sunset.webp",
   "./games/numberblocks/assets/sky_space.webp",
-  "./games/drawing/index.html"
+  "./games/drawing/index.html",
+  "./games/drawing/templates.js"
 ];
 
 self.addEventListener("install", (e) => {
