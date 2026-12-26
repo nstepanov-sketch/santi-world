@@ -1,280 +1,434 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Гонки Санти — Мир Санти</title>
-  <link rel="stylesheet" href="../../shared/fonts/fonts.css" />
-  <link rel="stylesheet" href="../../shared/theme.css" />
-  <style>
-    html, body { height: 100%; overflow: hidden; background: #071024; }
-    #raceCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      touch-action: none;
-    }
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#38bdf8" />
+<title>Гонки Санти 3D — Мир Санти</title>
+<link rel="manifest" href="../../manifest.webmanifest" />
+<link rel="apple-touch-icon" href="../../icon-512.png" />
+<link rel="stylesheet" href="../../shared/fonts/fonts.css" />
+<link rel="stylesheet" href="../../shared/theme.css" />
+<style>
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    background: #38bdf8;
+  }
 
-    .hud-layer {
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding:
-        max(10px, env(safe-area-inset-top, 10px))
-        max(12px, env(safe-area-inset-right, 12px))
-        max(14px, env(safe-area-inset-bottom, 14px))
-        max(12px, env(safe-area-inset-left, 12px));
-    }
-    .hud-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      pointer-events: auto;
-    }
-    .hud-left, .hud-right { display: flex; align-items: center; gap: 8px; }
+  #skyBg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    pointer-events: none;
+  }
+  #kart3d {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    touch-action: none;
+    display: block;
+  }
+  #kartOverlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+  }
 
-    /* Target Russian Letter / Word Floating Pill */
-    .target-banner {
-      pointer-events: auto;
-      margin: 8px auto 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 14px;
-      padding: 10px 18px 10px 14px;
-      border-radius: 24px;
-      background: rgba(9, 17, 38, 0.84);
-      border: 2px solid rgba(251, 191, 36, 0.65);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 0 28px rgba(251, 191, 36, 0.25);
-      cursor: pointer;
-      transition: transform 0.14s;
-    }
-    .target-banner:active { transform: scale(0.95); }
-    .tb-speaker {
-      width: 44px; height: 44px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #fbbf24, #f97316);
-      color: #451a03;
-      display: grid; place-items: center;
-      flex-shrink: 0;
-    }
-    .tb-speaker svg { width: 22px; height: 22px; }
-    .tb-letter {
-      font-family: var(--font-display);
-      font-size: clamp(28px, 5.5vw, 44px);
-      font-weight: 700;
-      line-height: 1;
-      color: #fef08a;
-    }
-    .tb-word {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      color: #bae6fd;
-    }
-    .tb-helper { font-size: 11px; color: #94a3b8; }
-    .tb-art { width: 48px; height: 48px; flex-shrink: 0; }
+  /* Airy Apple Arcade / Mario Kart 8 Frosted Glass Top Bar */
+  .hud-top {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
 
-    /* Lane Tap Controls at Bottom for Kid-Friendly iPhone Play */
-    .lane-controls {
-      pointer-events: auto;
-      width: min(100%, 560px);
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-    .lane-btn {
-      height: 58px;
-      border-radius: 20px;
-      border: 1.5px solid rgba(255, 255, 255, 0.22);
-      background: rgba(11, 20, 42, 0.52);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      color: #f8fafc;
-      font-family: var(--font-display);
-      font-size: 20px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(0, 0, 0, 0.35);
-      transition: transform 0.1s, background 0.15s, border-color 0.15s;
-    }
-    .lane-btn.active {
-      background: linear-gradient(180deg, rgba(56, 189, 248, 0.5), rgba(37, 99, 235, 0.55));
-      border-color: #7dd3fc;
-      transform: scale(1.03);
-    }
-    .lane-btn:active { transform: scale(0.94); }
+  .arc-pill {
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.78);
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.92), 0 8px 24px rgba(15, 23, 42, 0.18);
+    color: #0f172a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 14.5px;
+    cursor: pointer;
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s;
+  }
+  .arc-pill:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.94); }
+  .arc-pill:active { transform: scale(0.94); }
+  .arc-pill.icon-only { width: 44px; padding: 0; }
+  .arc-pill.sky-btn {
+    background: linear-gradient(180deg, #38bdf8, #0284c7);
+    border-color: rgba(224, 242, 254, 0.85);
+    color: #ffffff;
+  }
+  .arc-pill.star-badge {
+    background: linear-gradient(180deg, rgba(254, 249, 195, 0.95), rgba(253, 224, 71, 0.9));
+    border-color: rgba(255, 255, 255, 0.95);
+    color: #78350f;
+    padding: 0 14px 0 10px;
+  }
+  .arc-pill.muted {
+    background: rgba(226, 232, 240, 0.72);
+    color: #64748b;
+  }
 
-    /* Progress Dots */
-    .gate-progress {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(11, 20, 42, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(16px);
-    }
-    .gp-dot {
-      width: 12px; height: 12px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.2);
-      border: 1.5px solid rgba(255, 255, 255, 0.35);
-      transition: background 0.25s, transform 0.25s;
-    }
-    .gp-dot.done {
-      background: #fbbf24;
-      border-color: #fef08a;
-      box-shadow: 0 0 10px rgba(251, 191, 36, 0.8);
-      transform: scale(1.15);
-    }
+  /* Gate Progress Dots inside Pill */
+  .race-progress {
+    height: 44px;
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.78);
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9), 0 8px 24px rgba(15, 23, 42, 0.16);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rank-tag {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13.5px;
+    color: #b45309;
+    background: rgba(251, 191, 36, 0.3);
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .gp-dots { display: flex; align-items: center; gap: 5px; }
+  .gp-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.16);
+    border: 1.5px solid rgba(15, 23, 42, 0.12);
+    transition: transform 0.25s, background 0.25s;
+  }
+  .gp-dot.done {
+    background: linear-gradient(180deg, #fde047, #f59e0b);
+    border-color: #b45309;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+    transform: scale(1.18);
+  }
 
-    /* Garage & Cup Selection Modal */
-    .cup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-    .cup-card {
-      border-radius: 18px;
-      padding: 12px 10px;
-      border: 2px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      text-align: center;
-      cursor: pointer;
-      transition: transform 0.14s, border-color 0.16s;
-    }
-    .cup-card.active {
-      border-color: #fbbf24;
-      background: linear-gradient(160deg, rgba(251, 191, 36, 0.2), rgba(56, 189, 248, 0.14));
-      box-shadow: 0 0 22px rgba(251, 191, 36, 0.3);
-    }
-    .cup-swatch {
-      height: 44px;
-      border-radius: 12px;
-      margin-bottom: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-    .cup-name { font-family: var(--font-display); font-size: 14px; font-weight: 700; }
+  /* Floating Center Target Russian Letter Banner */
+  .target-wrap {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    pointer-events: auto;
+  }
+  .target-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    padding: 5px 12px 5px 8px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(22px) saturate(190%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    box-shadow: inset 0 2px 0 #ffffff, 0 12px 32px rgba(15, 23, 42, 0.22);
+    color: #0f172a;
+    cursor: pointer;
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .target-card:active { transform: scale(0.94); }
+  .tb-speaker {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #38bdf8, #0284c7);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.5), 0 3px 10px rgba(2, 132, 199, 0.35);
+  }
+  .tb-letter {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    color: #0f172a;
+  }
+  .tb-sub-col {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    line-height: 1.15;
+  }
+  .tb-word {
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0369a1;
+    letter-spacing: 0.03em;
+  }
+  .tb-helper {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .tb-art {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+  .tb-art svg { width: 38px; height: 38px; }
 
-    .kart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px; }
-    .kart-card {
-      border-radius: 18px;
-      padding: 12px;
-      border: 2px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.05);
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      cursor: pointer;
-      text-align: left;
-    }
-    .kart-card.active {
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.18);
-    }
-    .kart-card.locked { opacity: 0.85; }
-    .kart-icon { width: 46px; height: 46px; flex-shrink: 0; }
-    .kart-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; }
-    .kart-cost { font-size: 12px; font-weight: 700; color: #fde047; margin-top: 2px; }
+  /* Bottom 3-Lane Tactile Steering Controls */
+  .lane-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    padding: 0 14px;
+    pointer-events: none;
+  }
+  .lane-controls {
+    pointer-events: auto;
+    width: min(100%, 440px);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 8px;
+    border-radius: 26px;
+    border: 1.5px solid rgba(255, 255, 255, 0.72);
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), 0 12px 32px rgba(15, 23, 42, 0.22);
+  }
+  .lane-btn {
+    height: 54px;
+    border-radius: 18px;
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    background: rgba(255, 255, 255, 0.84);
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 rgba(15, 23, 42, 0.16);
+    transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s, color 0.16s;
+  }
+  .lane-btn.active {
+    background: linear-gradient(180deg, #38bdf8, #0284c7);
+    color: #ffffff;
+    border-color: #bae6fd;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 3px 0 #0369a1;
+  }
+  .lane-btn:active { transform: translateY(2px) scale(0.95); }
 
-    .win-trophy { width: 84px; height: 84px; margin: 4px auto 10px; filter: drop-shadow(0 0 26px rgba(251, 191, 36, 0.7)); }
-    @media (max-width: 520px) {
-      .cup-grid { grid-template-columns: 1fr; }
-      .kart-grid { grid-template-columns: 1fr; }
-      .hud-top .glass-pill { height: 36px; padding: 0 10px; font-size: 13px; }
-      .hud-top .hide-xs { display: none; }
-      .gate-progress { padding: 5px 8px; gap: 4px; }
-      .gp-dot { width: 9px; height: 9px; }
+  /* Garage Modal Cup & Kart Cards */
+  .cup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .cup-card {
+    border-radius: 18px;
+    padding: 8px;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.14s, border-color 0.16s;
+  }
+  .cup-card.active {
+    border-color: #fbbf24;
+    background: linear-gradient(160deg, rgba(251, 191, 36, 0.22), rgba(56, 189, 248, 0.14));
+    box-shadow: 0 0 22px rgba(251, 191, 36, 0.35);
+  }
+  .cup-thumb {
+    width: 100%;
+    height: 62px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin-bottom: 7px;
+    display: block;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+  }
+  .cup-name { font-family: var(--font-display); font-size: 13.5px; font-weight: 700; }
+
+  .kart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px; }
+  .kart-card {
+    border-radius: 18px;
+    padding: 11px 12px;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .kart-card.active {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.2);
+  }
+  .kart-icon { width: 44px; height: 44px; flex-shrink: 0; }
+  .kart-icon svg { width: 44px; height: 44px; }
+  .kart-title { font-family: var(--font-display); font-size: 14.5px; font-weight: 700; }
+  .kart-cost { font-size: 12px; font-weight: 700; color: #fde047; margin-top: 2px; }
+
+  .win-trophy { width: 84px; height: 84px; margin: 4px auto 10px; filter: drop-shadow(0 0 26px rgba(251, 191, 36, 0.7)); }
+
+  /* Responsive iPhone Portrait Layout (Zero horizontal overflow!) */
+  @media (max-width: 960px) {
+    .target-wrap {
+      top: calc(max(12px, env(safe-area-inset-top)) + 52px);
     }
-  </style>
+  }
+  @media (max-width: 680px) {
+    .hud-top { gap: 5px; }
+    .hud-group { gap: 5px; }
+    .arc-pill { height: 40px; padding: 0 11px; font-size: 13px; }
+    .arc-pill.icon-only { width: 40px; }
+    .arc-pill .hide-sm { display: none; }
+    .race-progress { height: 40px; padding: 0 9px; gap: 6px; }
+    .rank-tag { font-size: 12px; padding: 2px 6px; }
+    .gp-dot { width: 8px; height: 8px; }
+    .cup-grid { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .cup-thumb { height: 48px; }
+    .cup-name { font-size: 12px; }
+    .kart-grid { grid-template-columns: 1fr; }
+    .lane-controls { width: min(100%, 350px); gap: 8px; padding: 6px; }
+    .lane-btn { height: 50px; }
+  }
+</style>
 </head>
 <body>
-  <canvas id="raceCanvas"></canvas>
+  <img id="skyBg" src="./assets/sky_sun.webp" alt="" />
+  <canvas id="kart3d"></canvas>
+  <canvas id="kartOverlay"></canvas>
 
-  <div class="hud-layer">
-    <div>
-      <div class="hud-top">
-        <div class="hud-left">
-          <a class="glass-pill" href="../../index.html" aria-label="Home">
-            <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-            <span class="hide-xs">Мир Санти</span>
-          </a>
-          <button class="glass-pill primary-sky" onclick="openGarage()">
-            <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-            <span>Гараж</span>
-          </button>
-        </div>
-
-        <div class="hud-right">
-          <div id="gateProgress" class="gate-progress"></div>
-          <div class="glass-pill star-pill">
-            <svg class="ic-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span id="starCount" class="mono">10</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Target Russian Letter / Syllable / Word Banner -->
-      <div style="text-align:center;">
-        <button id="targetBanner" class="target-banner" onclick="replayTarget()" style="display:none;">
-          <span class="tb-speaker">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-          </span>
-          <div style="text-align:left;">
-            <div id="tbLetter" class="tb-letter">Р</div>
-            <div id="tbWord" class="tb-word">РАКЕТА</div>
-            <div id="tbHelper" class="tb-helper"></div>
-          </div>
-          <div id="tbArt" class="tb-art"></div>
-        </button>
+  <!-- TOP APPLE ARCADE RACING HUD -->
+  <header class="hud-top">
+    <div class="hud-group">
+      <a class="arc-pill icon-only" href="../../index.html" aria-label="Назад в Мир Санти">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <button class="arc-pill sky-btn" id="btnGarage" type="button">
+        <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        <span class="hide-sm">Гараж</span>
+      </button>
+      <div class="race-progress" aria-label="Прогресс гонки">
+        <span class="rank-tag" id="rankTag">3-е</span>
+        <div class="gp-dots" id="gpDots"></div>
       </div>
     </div>
 
-    <!-- Bottom 3-Lane Kid-Friendly Steering Controls -->
-    <div class="lane-controls" id="laneControls">
-      <button class="lane-btn" data-lane="0" onclick="steerLane(0)">◀</button>
-      <button class="lane-btn active" data-lane="1" onclick="steerLane(1)">●</button>
-      <button class="lane-btn" data-lane="2" onclick="steerLane(2)">▶</button>
+    <div class="hud-group">
+      <button class="arc-pill" id="btnCupCycle" type="button" aria-label="Сменить трассу">
+        <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <span class="hide-sm" id="cupLabel">Остров</span>
+      </button>
+      <button class="arc-pill icon-only" id="btnMusic" type="button" aria-label="Музыка">
+        <svg id="icMusicOn" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <svg id="icMusicOff" class="ic" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+      </button>
+      <div class="arc-pill star-badge" aria-label="Звёзды">
+        <svg class="ic" viewBox="0 0 24 24" fill="#f59e0b" stroke="#b45309" stroke-width="1.6"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9L12 2.5Z"/></svg>
+        <span class="mono" id="starCount">10</span>
+      </div>
     </div>
+  </header>
+
+  <!-- FLOATING TARGET RUSSIAN LETTER / SYLLABLE / WORD BANNER -->
+  <div class="target-wrap">
+    <button class="target-card" id="targetCard" type="button" aria-label="Послушать букву">
+      <span class="tb-speaker">
+        <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+      </span>
+      <span class="tb-letter" id="tbLetter">Р</span>
+      <div class="tb-sub-col">
+        <span class="tb-word" id="tbWord">РАКЕТА</span>
+        <span class="tb-helper" id="tbHelper"></span>
+      </div>
+      <div class="tb-art" id="tbArt"></div>
+    </button>
   </div>
 
-  <!-- Cup & Kart Garage Modal -->
-  <div id="garageModal" class="modal-backdrop open">
+  <!-- BOTTOM 3-LANE KID-FRIENDLY STEERING DOCK -->
+  <footer class="lane-wrap">
+    <div class="lane-controls" id="laneControls">
+      <button class="lane-btn" data-lane="0" type="button" aria-label="Влево">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button class="lane-btn active" data-lane="1" type="button" aria-label="Прямо">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
+      </button>
+      <button class="lane-btn" data-lane="2" type="button" aria-label="Вправо">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- CUP & KART GARAGE MODAL -->
+  <div id="garageModal" class="modal-backdrop">
     <div class="modal-sheet wide">
       <div class="sheet-head">
         <div>
-          <h2>Гонки Санти • Кубки и Карты</h2>
-          <div class="sheet-sub">Выбери трассу и машинку — лови русские буквы для супер-турбо!</div>
+          <h2>Гараж Санти • 3D Кубки и Карты</h2>
+          <div class="sheet-sub">Выбирай трассу и открывай 3D-машинки за звёзды!</div>
         </div>
-        <div class="glass-pill star-pill" style="height:36px; padding:0 12px;">
-          <svg class="ic-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span id="garageStars" class="mono">10</span>
-        </div>
+        <button class="close-circle" id="btnCloseGarage" type="button" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
       <div class="cup-grid" id="cupGrid"></div>
       <div class="kart-grid" id="kartGrid"></div>
 
-      <button class="btn-3d gold" style="width:100%; font-size:19px;" onclick="startRace()">
-        ▶ ПОЕХАЛИ!
+      <button class="btn-3d gold" id="btnStartRace" type="button" style="width:100%; font-size:19px;">
+        ПОЕХАЛИ!
       </button>
     </div>
   </div>
 
-  <!-- 1st Place Victory Modal -->
+  <!-- 1ST PLACE VICTORY MODAL -->
   <div id="winModal" class="modal-backdrop">
     <div class="modal-sheet" style="text-align:center;">
       <div class="win-trophy">
@@ -287,10 +441,10 @@
         </svg>
       </div>
       <h2 style="font-family:var(--font-display); font-size:28px; margin:0 0 6px;">УРА! 1-Е МЕСТО!</h2>
-      <p id="winSub" style="margin:0 0 18px; color:#cbd5e1; font-size:15px;">Санти собрал все русские буквы и выиграл кубок!</p>
+      <p style="margin:0 0 18px; color:#cbd5e1; font-size:15px;">Санти собрал все русские буквы и получил +15 ★ за Кубок!</p>
       <div style="display:flex; gap:10px;">
-        <button class="btn-3d gold" style="flex:1;" onclick="startRace()">▶ Ещё гонка!</button>
-        <button class="btn-3d sky" style="flex:1;" onclick="openGarage()">Гараж</button>
+        <button class="btn-3d gold" id="btnRaceAgain" type="button" style="flex:1;">Ещё гонка!</button>
+        <button class="btn-3d sky" id="btnWinGarage" type="button" style="flex:1;">Гараж</button>
       </div>
     </div>
   </div>
@@ -298,631 +452,143 @@
   <script src="../../shared/curriculum.js"></script>
   <script src="../../shared/store.js"></script>
   <script src="../../shared/voice.js"></script>
+  <script src="./js/kart_3d.bundle.js"></script>
   <script>
-    SW.voice.setBase("../../shared/audio/");
+    (function () {
+      const CUP_ORDER = ["sunny", "beach", "space"];
 
-    const CUPS = [
-      {
-        id: "sunny", name: "Солнечный Остров",
-        grad: "linear-gradient(135deg, #38bdf8, #22c55e)",
-        skyTop: "#0284c7", skyBot: "#7dd3fc",
-        groundA: "#16a34a", groundB: "#15803d",
-        roadA: "#334155", roadB: "#1e293b",
-        curbA: "#ef4444", curbB: "#ffffff",
-        propColor: "#22c55e", accent: "#fbbf24"
-      },
-      {
-        id: "volcano", name: "Огненный Вулкан",
-        grad: "linear-gradient(135deg, #f97316, #b91c1c)",
-        skyTop: "#450a0a", skyBot: "#f97316",
-        groundA: "#7c2d12", groundB: "#9a3412",
-        roadA: "#27272a", roadB: "#18181b",
-        curbA: "#facc15", curbB: "#ef4444",
-        propColor: "#fb923c", accent: "#fde047"
-      },
-      {
-        id: "space", name: "Радужный Космос",
-        grad: "linear-gradient(135deg, #6366f1, #ec4899)",
-        skyTop: "#09041c", skyBot: "#312e81",
-        groundA: "#1e1b4b", groundB: "#0f172a",
-        roadA: "#3b0764", roadB: "#1e1b4b",
-        curbA: "#22d3ee", curbB: "#f472b6",
-        propColor: "#38bdf8", accent: "#67e8f9", rainbow: true
-      }
-    ];
+      const elStars = document.getElementById("starCount");
+      const elRank = document.getElementById("rankTag");
+      const elDots = document.getElementById("gpDots");
+      const elCupLabel = document.getElementById("cupLabel");
+      const elTargetCard = document.getElementById("targetCard");
+      const elLetter = document.getElementById("tbLetter");
+      const elWord = document.getElementById("tbWord");
+      const elHelper = document.getElementById("tbHelper");
+      const elArt = document.getElementById("tbArt");
+      const btnGarage = document.getElementById("btnGarage");
+      const btnCloseGarage = document.getElementById("btnCloseGarage");
+      const btnCupCycle = document.getElementById("btnCupCycle");
+      const btnMusic = document.getElementById("btnMusic");
+      const icMusicOn = document.getElementById("icMusicOn");
+      const icMusicOff = document.getElementById("icMusicOff");
+      const garageModal = document.getElementById("garageModal");
+      const winModal = document.getElementById("winModal");
+      const cupGrid = document.getElementById("cupGrid");
+      const kartGrid = document.getElementById("kartGrid");
 
-    const KARTS = [
-      { id: "red_bolid",  name: "Красный Болид",  cost: 0,  body: "#ef4444", trim: "#fbbf24", art: "gonka" },
-      { id: "fire_turbo", name: "Пожарный Турбо", cost: 15, body: "#dc2626", trim: "#38bdf8", art: "pozharnaya" },
-      { id: "dino_buggy", name: "Дино-Багги",     cost: 30, body: "#22c55e", trim: "#facc15", art: "dinozavr" },
-      { id: "space_jet",  name: "Космо-Ракета",   cost: 50, body: "#f8fafc", trim: "#ec4899", art: "raketa" }
-    ];
+      function bindApp(app) {
+        let lastState = null;
 
-    let activeCup = CUPS[0];
-    let racing = false;
-    let totalGates = 6;
-    let gatesCleared = 0;
+        function renderGarage(s) {
+          cupGrid.innerHTML = s.cups.map((c) => `
+            <button type="button" class="cup-card ${c.id === s.cupId ? "active" : ""}" data-cup="${c.id}">
+              <img class="cup-thumb" src="${c.skyImg}" alt="${c.name}" />
+              <div class="cup-name">${c.name}</div>
+            </button>
+          `).join("");
+          cupGrid.querySelectorAll("[data-cup]").forEach((btn) => {
+            btn.addEventListener("click", () => app.setCup(btn.dataset.cup));
+          });
 
-    // Physics & Road State
-    let playerLane = 1;       // 0, 1, 2
-    let kartX = 0;            // -1 .. +1
-    let kartTilt = 0;
-    let speed = 0;            // world units/s
-    let baseSpeed = 48;
-    let turboTimer = 0;
-    let bumpTimer = 0;
-    let roadOffset = 0;
-    let curveVal = 0;
-    let time = 0;
-
-    // Current Russian Gate Challenge
-    let currentGate = null;   // { z: 1.0 -> 0.0, challenge, resolved }
-    let coins = [];           // { lane, z, taken }
-    let rivals = [
-      { lane: 0, z: 0.42, color: "#38bdf8" },
-      { lane: 2, z: 0.65, color: "#a855f7" }
-    ];
-    let sparks = [];
-    let callouts = [];
-
-    // Preload SVG data-URI images with xmlns for crisp canvas gates!
-    const artImages = {};
-    for (const [k, svg] of Object.entries(SW.ART_SVGS)) {
-      const img = new Image();
-      img.src = SW.svgDataUri(svg);
-      artImages[k] = img;
-    }
-
-    const canvas = document.getElementById("raceCanvas");
-    const ctx = canvas.getContext("2d");
-    let cw = window.innerWidth, ch = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    function resize() {
-      cw = window.innerWidth;
-      ch = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(cw * dpr);
-      canvas.height = Math.round(ch * dpr);
-    }
-    window.addEventListener("resize", resize);
-    resize();
-
-    function syncHeader() {
-      const s = SW.store.get();
-      document.getElementById("starCount").textContent = s.stars;
-      document.getElementById("garageStars").textContent = s.stars;
-      const gp = document.getElementById("gateProgress");
-      gp.innerHTML = Array.from({ length: totalGates }, (_, i) =>
-        `<div class="gp-dot ${i < gatesCleared ? "done" : ""}"></div>`
-      ).join("");
-    }
-
-    function openGarage() {
-      racing = false;
-      document.getElementById("winModal").classList.remove("open");
-      document.getElementById("targetBanner").style.display = "none";
-      renderGarage();
-      document.getElementById("garageModal").classList.add("open");
-      SW.voice.tap();
-    }
-
-    function renderGarage() {
-      syncHeader();
-      const s = SW.store.get();
-      document.getElementById("cupGrid").innerHTML = CUPS.map((c) => `
-        <button class="cup-card ${c.id === activeCup.id ? "active" : ""}" onclick="pickCup('${c.id}')">
-          <div class="cup-swatch" style="background:${c.grad}"></div>
-          <div class="cup-name">${c.name}</div>
-        </button>
-      `).join("");
-
-      document.getElementById("kartGrid").innerHTML = KARTS.map((k) => {
-        const unlocked = s.unlockedKarts.includes(k.id);
-        const selected = s.selectedKart === k.id;
-        return `
-          <button class="kart-card ${selected ? "active" : ""} ${unlocked ? "" : "locked"}" onclick="pickKart('${k.id}')">
-            <div class="kart-icon">${SW.ART_SVGS[k.art] || ""}</div>
-            <div>
-              <div class="kart-title">${k.name}</div>
-              <div class="kart-cost mono">${unlocked ? (selected ? "✓ Выбран" : "Готов") : `★ ${k.cost} звёзд`}</div>
-            </div>
-          </button>`;
-      }).join("");
-    }
-
-    function pickCup(id) {
-      SW.voice.unlock();
-      SW.voice.tap();
-      activeCup = CUPS.find((c) => c.id === id) || CUPS[0];
-      renderGarage();
-    }
-
-    function pickKart(id) {
-      SW.voice.unlock();
-      const k = KARTS.find((x) => x.id === id);
-      const s = SW.store.get();
-      if (s.unlockedKarts.includes(id)) {
-        SW.store.selectKart(id);
-        SW.voice.tap();
-      } else if (SW.store.spendStars(k.cost)) {
-        SW.store.unlockKart(id);
-        SW.voice.fanfare();
-        SW.voice.play("awesome");
-      } else {
-        SW.voice.boing();
-      }
-      renderGarage();
-    }
-
-    function steerLane(lane) {
-      playerLane = Math.max(0, Math.min(2, lane));
-      SW.voice.unlock();
-      SW.voice.tap();
-      document.querySelectorAll(".lane-btn").forEach((b) => {
-        b.classList.toggle("active", Number(b.dataset.lane) === playerLane);
-      });
-    }
-
-    // Touch/pointer direct tap on highway + keyboard arrows
-    canvas.addEventListener("pointerdown", (e) => {
-      if (!racing) return;
-      const nx = e.clientX / cw;
-      if (nx < 0.34) steerLane(0);
-      else if (nx > 0.66) steerLane(2);
-      else steerLane(1);
-    });
-    window.addEventListener("keydown", (e) => {
-      if (!racing) return;
-      if (e.key === "ArrowLeft" || e.key === "a") steerLane(playerLane - 1);
-      if (e.key === "ArrowRight" || e.key === "d") steerLane(playerLane + 1);
-    });
-
-    function spawnNextGate() {
-      const s = SW.store.get();
-      const chg = SW.pickChallenge(s.readingLevel);
-      currentGate = { z: 1.0, challenge: chg, resolved: false };
-
-      // Update floating target banner
-      const banner = document.getElementById("targetBanner");
-      banner.style.display = "inline-flex";
-      document.getElementById("tbLetter").textContent = chg.target.label;
-      document.getElementById("tbWord").textContent = chg.target.sub || chg.target.label;
-      const helper = s.parentHelper || "off";
-      document.getElementById("tbHelper").textContent = helper !== "off" ? (chg.target[helper] || "") : "";
-      document.getElementById("tbArt").innerHTML = chg.level === 1 ? (SW.ART_SVGS[chg.target.art] || "") : "";
-
-      // Spawn a few collectible coins on the way
-      coins = [
-        { lane: Math.floor(Math.random() * 3), z: 0.55, taken: false },
-        { lane: Math.floor(Math.random() * 3), z: 0.78, taken: false }
-      ];
-
-      SW.voice.play(chg.target.audio);
-    }
-
-    function replayTarget() {
-      SW.voice.unlock();
-      if (currentGate && currentGate.challenge) {
-        SW.voice.play(currentGate.challenge.target.audio);
-      }
-    }
-
-    function startRace() {
-      SW.voice.unlock();
-      document.getElementById("garageModal").classList.remove("open");
-      document.getElementById("winModal").classList.remove("open");
-      gatesCleared = 0;
-      playerLane = 1;
-      kartX = 0;
-      turboTimer = 0;
-      bumpTimer = 0;
-      speed = baseSpeed;
-      racing = true;
-      sparks = [];
-      callouts = [];
-      steerLane(1);
-      syncHeader();
-      SW.voice.play("go");
-      setTimeout(() => { if (racing) spawnNextGate(); }, 1350);
-    }
-
-    function addCallout(text, color) {
-      callouts.push({ text, color, y: ch * 0.44, life: 1 });
-    }
-
-    function burstSparks(x, y, color, count) {
-      for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const spd = 80 + Math.random() * 240;
-        sparks.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 90, color, r: 4 + Math.random() * 5, life: 1 });
-      }
-    }
-
-    function finishCup() {
-      racing = false;
-      SW.store.addStars(15);
-      syncHeader();
-      SW.voice.fanfare();
-      SW.voice.play("win_cup");
-      document.getElementById("targetBanner").style.display = "none";
-      document.getElementById("winSub").textContent = `Кубок «${activeCup.name}» пройден! +15 ★ звёзд в копилку Санти!`;
-      document.getElementById("winModal").classList.add("open");
-    }
-
-    // Main 60fps Arcade Racer Loop
-    let lastT = performance.now();
-    function loop(now) {
-      const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now;
-      time += dt;
-
-      const targetX = (playerLane - 1) * 0.68;
-      const dx = targetX - kartX;
-      kartX += dx * Math.min(1, dt * 11);
-      kartTilt = dx * 0.45;
-
-      if (turboTimer > 0) turboTimer = Math.max(0, turboTimer - dt);
-      if (bumpTimer > 0) bumpTimer = Math.max(0, bumpTimer - dt);
-
-      const curSpeed = racing
-        ? (turboTimer > 0 ? baseSpeed * 1.95 : bumpTimer > 0 ? baseSpeed * 0.55 : baseSpeed)
-        : 22;
-      roadOffset += curSpeed * dt;
-      curveVal = Math.sin(time * 0.45) * 0.38;
-
-      // Advance rivals
-      rivals.forEach((rv, i) => {
-        rv.z -= dt * (turboTimer > 0 ? 0.34 : 0.08 + i * 0.03);
-        if (rv.z < -0.1) {
-          rv.z = 1.05;
-          rv.lane = Math.floor(Math.random() * 3);
-        }
-      });
-
-      // Advance Coins
-      coins.forEach((cn) => {
-        if (cn.taken) return;
-        cn.z -= dt * (curSpeed / 220);
-        if (cn.z < 0.09 && cn.z > -0.02 && cn.lane === playerLane) {
-          cn.taken = true;
-          SW.store.addStars(1);
-          SW.voice.coin();
-          syncHeader();
-          burstSparks(cw / 2 + kartX * cw * 0.25, ch * 0.78, "#fef08a", 10);
-        }
-      });
-
-      // Advance Russian Turbo Gate (kid-friendly smooth approach ~5.2 seconds!)
-      if (racing && currentGate && !currentGate.resolved) {
-        const gateRate = turboTimer > 0 ? 0.24 : 0.165;
-        currentGate.z -= dt * gateRate;
-        if (currentGate.z <= 0.06) {
-          currentGate.resolved = true;
-          const hitOpt = currentGate.challenge.options[playerLane];
-          if (hitOpt && hitOpt.correct) {
-            gatesCleared++;
-            turboTimer = 2.0;
-            SW.store.addStars(5);
-            if (currentGate.challenge.level === 1) SW.store.recordLetter(hitOpt.id);
-            else SW.store.recordWord(hitOpt.id);
-            syncHeader();
-            SW.voice.turbo();
-            SW.voice.play(gatesCleared % 2 === 0 ? "turbo" : "bravo");
-            burstSparks(cw / 2 + kartX * cw * 0.26, ch * 0.72, "#fbbf24", 26);
-            addCallout("СУПЕР ТУРБО! +5 ★", "#fef08a");
-
-            if (gatesCleared >= totalGates) {
-              setTimeout(finishCup, 1100);
-            } else {
-              setTimeout(() => { if (racing) spawnNextGate(); }, 1500);
-            }
-          } else {
-            // Gentle playful retry — never punishing!
-            bumpTimer = 0.85;
-            SW.voice.boing();
-            SW.voice.playSequence(["try_again", currentGate.challenge.target.audio]);
-            addCallout("ПОПРОБУЙ ЕЩЁ РАЗ!", "#7dd3fc");
-            setTimeout(() => {
-              if (racing && currentGate) {
-                currentGate.z = 1.0;
-                currentGate.resolved = false;
-              }
-            }, 1300);
-          }
-        }
-      }
-
-      drawScene(dt);
-      requestAnimationFrame(loop);
-    }
-
-    function drawScene(dt) {
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      const horizonY = ch * 0.39;
-
-      // 1. Sky Gradient + Stars/Sun
-      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-      sky.addColorStop(0, activeCup.skyTop);
-      sky.addColorStop(1, activeCup.skyBot);
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, cw, horizonY + 2);
-
-      // Decorative Sun or Planets
-      if (activeCup.id === "space") {
-        ctx.fillStyle = "#ffffff";
-        for (let i = 0; i < 42; i++) {
-          const sx = ((i * 197 + time * 8) % cw);
-          const sy = ((i * 73) % (horizonY * 0.9));
-          ctx.globalAlpha = 0.4 + 0.5 * Math.sin(time * 3 + i);
-          ctx.fillRect(sx, sy, 2.2, 2.2);
-        }
-        ctx.globalAlpha = 1;
-        // Ringed Planet
-        ctx.fillStyle = "#ec4899";
-        ctx.beginPath(); ctx.arc(cw * 0.78, horizonY * 0.45, 26, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.ellipse(cw * 0.78, horizonY * 0.45, 48, 12, -0.25, 0, Math.PI * 2); ctx.stroke();
-      } else {
-        const sunG = ctx.createRadialGradient(cw * 0.5, horizonY * 0.62, 10, cw * 0.5, horizonY * 0.62, 85);
-        sunG.addColorStop(0, "#fef9c3");
-        sunG.addColorStop(0.5, "rgba(253,224,71,0.5)");
-        sunG.addColorStop(1, "rgba(253,224,71,0)");
-        ctx.fillStyle = sunG;
-        ctx.fillRect(cw * 0.5 - 90, horizonY * 0.62 - 90, 180, 180);
-      }
-
-      // 2. Perspective OutRun-style Segmented Highway!
-      const strips = 56;
-      const roadH = ch - horizonY;
-      const roadHalfBottom = Math.min(cw * 0.52, 420);
-      const roadHalfTop = Math.min(cw * 0.065, 42);
-
-      for (let i = 0; i < strips; i++) {
-        const p0 = i / strips;
-        const p1 = (i + 1) / strips;
-        // Perspective depth mapping
-        const y0 = horizonY + Math.pow(p0, 1.85) * roadH;
-        const y1 = horizonY + Math.pow(p1, 1.85) * roadH;
-        const depth = 1 / Math.max(0.05, p0 + 0.04);
-        const stripeIdx = Math.floor(depth * 2.2 + roadOffset * 0.35);
-        const alt = stripeIdx % 2 === 0;
-
-        // Ground strip
-        ctx.fillStyle = alt ? activeCup.groundA : activeCup.groundB;
-        ctx.fillRect(0, y0, cw, y1 - y0 + 1);
-
-        // Curving road center
-        const cx0 = cw / 2 + curveVal * Math.pow(1 - p0, 2) * cw * 0.24 - kartX * p0 * cw * 0.08;
-        const cx1 = cw / 2 + curveVal * Math.pow(1 - p1, 2) * cw * 0.24 - kartX * p1 * cw * 0.08;
-        const w0 = roadHalfTop + Math.pow(p0, 1.65) * (roadHalfBottom - roadHalfTop);
-        const w1 = roadHalfTop + Math.pow(p1, 1.65) * (roadHalfBottom - roadHalfTop);
-
-        // Curbs
-        const cb0 = w0 * 1.11, cb1 = w1 * 1.11;
-        ctx.fillStyle = alt ? activeCup.curbA : activeCup.curbB;
-        ctx.beginPath();
-        ctx.moveTo(cx0 - cb0, y0); ctx.lineTo(cx0 + cb0, y0);
-        ctx.lineTo(cx1 + cb1, y1 + 1); ctx.lineTo(cx1 - cb1, y1 + 1);
-        ctx.closePath(); ctx.fill();
-
-        // Asphalt or Rainbow Road!
-        if (activeCup.rainbow) {
-          const hue = (stripeIdx * 24) % 360;
-          ctx.fillStyle = `hsl(${hue}, 72%, ${alt ? 34 : 26}%)`;
-        } else {
-          ctx.fillStyle = alt ? activeCup.roadA : activeCup.roadB;
-        }
-        ctx.beginPath();
-        ctx.moveTo(cx0 - w0, y0); ctx.lineTo(cx0 + w0, y0);
-        ctx.lineTo(cx1 + w1, y1 + 1); ctx.lineTo(cx1 - w1, y1 + 1);
-        ctx.closePath(); ctx.fill();
-
-        // 3-Lane Divider Dashes
-        if (alt) {
-          ctx.strokeStyle = "rgba(255,255,255,0.42)";
-          ctx.lineWidth = Math.max(1, p0 * 4);
-          [-0.333, 0.333].forEach((lf) => {
-            ctx.beginPath();
-            ctx.moveTo(cx0 + w0 * lf, y0);
-            ctx.lineTo(cx1 + w1 * lf, y1);
-            ctx.stroke();
+          kartGrid.innerHTML = s.karts.map((k) => {
+            const owned = s.unlockedKarts.includes(k.id);
+            const active = s.selectedKart === k.id;
+            const artSvg = (window.SW && window.SW.ART_SVGS && window.SW.ART_SVGS[k.art]) || "";
+            const status = active ? "Выбран ✓" : owned ? "Готов" : `Открыть за ${k.cost} ★`;
+            return `
+              <button type="button" class="kart-card ${active ? "active" : ""}" data-kart="${k.id}">
+                <div class="kart-icon">${artSvg}</div>
+                <div>
+                  <div class="kart-title">${k.name}</div>
+                  <div class="kart-cost">${status}</div>
+                </div>
+              </button>
+            `;
+          }).join("");
+          kartGrid.querySelectorAll("[data-kart]").forEach((btn) => {
+            btn.addEventListener("click", () => app.selectOrBuyKart(btn.dataset.kart));
           });
         }
-      }
 
-      // Helper to project road (laneOffset -1..+1, z 0..1 where 0=player, 1=horizon)
-      function proj(laneNorm, z) {
-        const p = Math.max(0.02, Math.min(1.05, 1 - z));
-        const y = horizonY + Math.pow(p, 1.85) * roadH;
-        const cx = cw / 2 + curveVal * Math.pow(1 - p, 2) * cw * 0.24 - kartX * p * cw * 0.08;
-        const rw = roadHalfTop + Math.pow(p, 1.65) * (roadHalfBottom - roadHalfTop);
-        return { x: cx + laneNorm * rw * 0.66, y, scale: 0.14 + Math.pow(p, 1.6) * 0.92, rw };
-      }
+        app.onHudUpdate((s) => {
+          lastState = s;
+          elStars.textContent = String(s.stars);
+          elCupLabel.textContent = s.cupShort;
+          elRank.textContent = `${s.positionRank}-е`;
 
-      // 3. Draw Rival Karts
-      rivals.forEach((rv) => {
-        if (rv.z <= 0.04 || rv.z >= 0.96) return;
-        const pt = proj(rv.lane - 1, rv.z);
-        drawKartSprite(pt.x, pt.y, pt.scale * 0.85, rv.color, "#ffffff", 0, false);
-      });
-
-      // 4. Draw Gold Coins
-      coins.forEach((cn) => {
-        if (cn.taken || cn.z <= 0.03 || cn.z >= 0.95) return;
-        const pt = proj(cn.lane - 1, cn.z);
-        const r = Math.max(5, 18 * pt.scale);
-        ctx.save();
-        ctx.translate(pt.x, pt.y - r);
-        ctx.fillStyle = "#fbbf24";
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.ellipse(0, 0, r * Math.abs(Math.cos(time * 5)), r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.restore();
-      });
-
-      // 5. Draw 3 Giant Glowing Russian Arcade Gates!
-      if (racing && currentGate && currentGate.z > 0.02 && currentGate.z < 0.98) {
-        const z = currentGate.z;
-        const opts = currentGate.challenge.options;
-        const showArt = currentGate.challenge.level === 1;
-        for (let lane = 0; lane < 3; lane++) {
-          const opt = opts[lane];
-          const pt = proj(lane - 1, z);
-          const gw = pt.rw * 0.62;
-          const gh = Math.max(26, 138 * pt.scale);
-          const gx = pt.x - gw / 2;
-          const gy = pt.y - gh;
-
-          // Glowing Holographic Gate Arch
-          ctx.save();
-          ctx.shadowColor = opt.color;
-          ctx.shadowBlur = 18 * pt.scale;
-          ctx.fillStyle = "rgba(9, 17, 38, 0.76)";
-          ctx.strokeStyle = opt.color;
-          ctx.lineWidth = Math.max(2, 5 * pt.scale);
-          ctx.beginPath();
-          ctx.roundRect(gx, gy, gw, gh, Math.max(6, 16 * pt.scale));
-          ctx.fill();
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-
-          // Gate Letter / Syllable / Word
-          const fontSize = Math.round(Math.max(12, (opt.label.length > 3 ? 26 : 44) * pt.scale));
-          ctx.font = `700 ${fontSize}px "Fredoka", "Rubik", sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "#ffffff";
-          ctx.fillText(opt.label, pt.x, gy + gh * (showArt ? 0.34 : 0.52));
-
-          // Storybook Picture Icon Hint on Level 1 (Pre-reader!)
-          if (showArt && artImages[opt.art] && artImages[opt.art].complete && artImages[opt.art].naturalWidth > 0) {
-            const isz = Math.max(14, 48 * pt.scale);
-            ctx.drawImage(artImages[opt.art], pt.x - isz / 2, gy + gh * 0.56, isz, isz);
+          let dotsHtml = "";
+          for (let i = 0; i < s.totalGates; i++) {
+            dotsHtml += `<span class="gp-dot ${i < s.gatesCleared ? "done" : ""}"></span>`;
           }
-          ctx.restore();
+          elDots.innerHTML = dotsHtml;
+
+          btnMusic.classList.toggle("muted", !s.musicEnabled);
+          icMusicOn.style.display = s.musicEnabled ? "" : "none";
+          icMusicOff.style.display = s.musicEnabled ? "none" : "";
+
+          document.querySelectorAll("#laneControls .lane-btn").forEach((b) => {
+            b.classList.toggle("active", Number(b.dataset.lane) === s.lane);
+          });
+
+          if (s.challenge && !s.finished) {
+            elTargetCard.style.display = "";
+            const t = s.challenge.target;
+            elLetter.textContent = t.label;
+            elWord.textContent = t.sub || "";
+            if (s.parentHelper === "en" && t.en) elHelper.textContent = t.en;
+            else if (s.parentHelper === "es" && t.es) elHelper.textContent = t.es;
+            else elHelper.textContent = "";
+            elArt.innerHTML = (s.challenge.level <= 2 && window.SW && window.SW.ART_SVGS[t.art]) ? window.SW.ART_SVGS[t.art] : "";
+          } else {
+            elTargetCard.style.display = "none";
+          }
+
+          winModal.classList.toggle("open", !!s.finished);
+          if (garageModal.classList.contains("open")) {
+            renderGarage(s);
+          }
+        });
+
+        function openGarage() {
+          winModal.classList.remove("open");
+          app.setPaused(true);
+          if (lastState) renderGarage(lastState);
+          garageModal.classList.add("open");
         }
-      }
-
-      // 6. Draw Santi's Player Kart!
-      const s = SW.store.get();
-      const kDef = KARTS.find((x) => x.id === s.selectedKart) || KARTS[0];
-      const pPt = proj(kartX / 0.68, 0.14);
-      const py = ch * 0.79 + (bumpTimer > 0 ? Math.sin(time * 40) * 6 : Math.sin(time * 16) * 1.5);
-      drawKartSprite(pPt.x, py, Math.min(1.25, cw / 520), kDef.body, kDef.trim, kartTilt, turboTimer > 0);
-
-      // Turbo speed lines!
-      if (turboTimer > 0) {
-        ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
-        ctx.lineWidth = 3;
-        for (let i = 0; i < 12; i++) {
-          const ang = (i / 12) * Math.PI * 2 + time * 2;
-          const r1 = Math.min(cw, ch) * 0.34;
-          const r2 = Math.max(cw, ch) * 0.72;
-          ctx.beginPath();
-          ctx.moveTo(cw / 2 + Math.cos(ang) * r1, ch * 0.45 + Math.sin(ang) * r1);
-          ctx.lineTo(cw / 2 + Math.cos(ang) * r2, ch * 0.45 + Math.sin(ang) * r2);
-          ctx.stroke();
+        function closeGarage(restart = false) {
+          garageModal.classList.remove("open");
+          if (restart) app.startRace(false);
+          else app.setPaused(false);
         }
-      }
 
-      // 7. Sparks & Floating Callouts
-      sparks = sparks.filter((sp) => {
-        sp.life -= dt * 1.6;
-        if (sp.life <= 0) return false;
-        sp.x += sp.vx * dt;
-        sp.y += sp.vy * dt;
-        sp.vy += 380 * dt;
-        ctx.globalAlpha = sp.life;
-        ctx.fillStyle = sp.color;
-        ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
-        return true;
-      });
-      ctx.globalAlpha = 1;
+        btnGarage.addEventListener("click", openGarage);
+        btnCloseGarage.addEventListener("click", () => closeGarage(false));
+        document.getElementById("btnStartRace").addEventListener("click", () => closeGarage(true));
+        document.getElementById("btnRaceAgain").addEventListener("click", () => {
+          winModal.classList.remove("open");
+          app.startRace(false);
+        });
+        document.getElementById("btnWinGarage").addEventListener("click", openGarage);
 
-      callouts = callouts.filter((co) => {
-        co.life -= dt * 0.9;
-        co.y -= dt * 55;
-        if (co.life <= 0) return false;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, co.life * 1.6);
-        ctx.font = `700 ${Math.round(Math.min(38, cw * 0.065))}px "Fredoka", "Rubik", sans-serif`;
-        ctx.textAlign = "center";
-        ctx.strokeStyle = "#071024";
-        ctx.lineWidth = 7;
-        ctx.strokeText(co.text, cw / 2, co.y);
-        ctx.fillStyle = co.color;
-        ctx.fillText(co.text, cw / 2, co.y);
-        ctx.restore();
-        return true;
-      });
+        btnCupCycle.addEventListener("click", () => {
+          const i = CUP_ORDER.indexOf(app.cupId);
+          app.setCup(CUP_ORDER[(i + 1) % CUP_ORDER.length]);
+        });
+        btnMusic.addEventListener("click", () => app.toggleMusic());
+        elTargetCard.addEventListener("click", () => app.replayTarget());
 
-      ctx.restore();
-    }
-
-    function drawKartSprite(x, y, sc, bodyCol, trimCol, tilt, isTurbo) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(sc, sc);
-      ctx.rotate(tilt);
-
-      // Shadow
-      ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.beginPath(); ctx.ellipse(0, 26, 48, 12, 0, 0, Math.PI * 2); ctx.fill();
-
-      // Rear Turbo Flames
-      if (isTurbo) {
-        const fl = 28 + Math.sin(time * 45) * 10;
-        [-18, 18].forEach((ex) => {
-          const fg = ctx.createLinearGradient(ex, 16, ex, 16 + fl);
-          fg.addColorStop(0, "#ffffff");
-          fg.addColorStop(0.4, "#38bdf8");
-          fg.addColorStop(1, "rgba(251,191,36,0)");
-          ctx.fillStyle = fg;
-          ctx.beginPath(); ctx.moveTo(ex - 9, 16); ctx.lineTo(ex + 9, 16); ctx.lineTo(ex, 16 + fl); ctx.closePath(); ctx.fill();
+        document.querySelectorAll("#laneControls .lane-btn").forEach((btn) => {
+          btn.addEventListener("click", () => app.steerLane(Number(btn.dataset.lane)));
         });
       }
 
-      // Chunky Racing Wheels
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath(); ctx.roundRect(-48, -2, 18, 30, 6); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(30, -2, 18, 30, 6); ctx.fill();
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(-43, 6, 8, 14);
-      ctx.fillRect(35, 6, 8, 14);
-
-      // Sculpted Kart Chassis
-      ctx.fillStyle = bodyCol;
-      ctx.beginPath(); ctx.roundRect(-36, -18, 72, 42, 14); ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.45)";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Rear Spoiler Wing
-      ctx.fillStyle = trimCol;
-      ctx.beginPath(); ctx.roundRect(-40, -26, 80, 12, 6); ctx.fill();
-
-      // Driver Helmet (Santi!)
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(0, -24, 16, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath(); ctx.roundRect(-11, -30, 22, 10, 5); ctx.fill();
-
-      // #1 Racing Stripe & Exhaust Pipes
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath(); ctx.arc(-18, 18, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(18, 18, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fef08a";
-      ctx.font = `700 14px "JetBrains Mono", monospace`;
-      ctx.textAlign = "center";
-      ctx.fillText("1", 0, 14);
-
-      ctx.restore();
-    }
-
-    renderGarage();
-    requestAnimationFrame(loop);
+      if (window.KART3D) {
+        bindApp(window.KART3D);
+      } else {
+        window.addEventListener("kart3d-ready", (e) => bindApp(e.detail), { once: true });
+      }
+    })();
   </script>
 </body>
 </html>
