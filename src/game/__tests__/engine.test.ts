@@ -23,7 +23,8 @@ import {
   visitBroker,
   workShift,
 } from '../engine.ts';
-import { runAITurn } from '../ai.ts';
+import { planAITurn, runAITurn } from '../ai.ts';
+import { buildWalkWaypoints, sampleWalkPolyline } from '../townPath.ts';
 
 test('Classic 1991 and Modern editions both define 13 locations, 11 degrees, and 39 jobs', () => {
   for (const edId of ['classic', 'modern'] as const) {
@@ -195,4 +196,48 @@ test('getJobHireChance returns 100% for Cook, 0% with reasons when unqualified, 
   const path = getShortestRingPath('low_cost_housing', 'zmart');
   assert.deepEqual(path, ['pawn_shop', 'zmart']);
 });
+
+test('planAITurn records animated town stops and sidewalk polyline hugs perimeter street without cutting across park', () => {
+  let state = createNewGame({
+    edition: 'classic',
+    mode: 'solo',
+    players: [
+      {
+        id: 'p1',
+        name: 'Nick',
+        avatarId: 'avatar_player2',
+        accentColor: '#0f766e',
+        isAI: false,
+        goals: { wealth: 50, happiness: 50, education: 50, career: 50 },
+      },
+      {
+        id: 'ai_rival',
+        name: 'Jones',
+        avatarId: 'jones_rival',
+        accentColor: '#b4690e',
+        isAI: true,
+        goals: { wealth: 50, happiness: 50, education: 50, career: 50 },
+      },
+    ],
+  });
+
+  state = endPlayerTurn(state).state; // Advance to Jones's turn
+  assert.equal(getActivePlayer(state).id, 'ai_rival');
+
+  const plan = planAITurn(state, false);
+  assert.ok(plan.steps.length >= 2, 'Jones should record multiple animated storefront stops');
+  assert.equal(getActivePlayer(plan.finalState).id, 'p1', 'Turn should return to Nick after Jones finishes');
+  assert.ok(plan.steps.every((s) => s.bubbleText.length > 0));
+
+  // Verify sidewalk polyline from Low-Cost Apts -> Employment walks around corner without crossing center park
+  const waypoints = buildWalkWaypoints('low_cost_housing', 'employment_office');
+  assert.ok(waypoints.length >= 6);
+  for (let i = 0; i <= 10; i++) {
+    const sample = sampleWalkPolyline(waypoints, i / 10);
+    const onHorizontalStreet = Math.abs(sample.y - 24.2) < 0.2 || Math.abs(sample.y - 75.8) < 0.2;
+    const onVerticalStreet = Math.abs(sample.x - 18.5) < 0.2 || Math.abs(sample.x - 81.5) < 0.2;
+    assert.ok(onHorizontalStreet || onVerticalStreet, `Sample (${sample.x}, ${sample.y}) stayed on sidewalk`);
+  }
+});
+
 

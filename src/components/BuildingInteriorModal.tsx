@@ -49,7 +49,6 @@ import {
   type ActionResult,
 } from '../game/engine';
 import type { DurableId, GameState, JobDefinition, LocationId, StockId } from '../game/types';
-import { BuildingIcon } from './BuildingIcon';
 import { TownClock } from './TownClock';
 
 interface BuildingInteriorModalProps {
@@ -330,7 +329,7 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
                       className={`workplace-card ${wp.hasCurrentJob ? 'is-current-job' : wp.eligibleCount > 0 ? 'has-openings' : ''}`}
                       onClick={() => setSelectedWorkplace(wp.locId)}
                     >
-                      <BuildingIcon locationId={wp.locId} size={30} />
+                      <img src={wpLoc.image} alt={wpLoc.name} className="workplace-mini-thumb" />
                       <div className="workplace-card-name">{wpLoc.shortName}</div>
                       <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--ink-soft)' }}>
                         ${wp.minWage}–${wp.maxWage}/hr
@@ -1020,23 +1019,24 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-sheet">
-        <div className="interior-header">
+    <div className="modal-backdrop in-town-interior-backdrop" role="dialog" aria-modal="true">
+      <div className="modal-sheet sierra-interior-sheet">
+        {/* Mobile Compact Illustrated Header (hidden on wide desktop where left clerk stage renders) */}
+        <div className="interior-header mobile-interior-header">
           <div className={`clerk-portrait-wrap ${isSpeaking ? 'speaking' : ''}`}>
             <img className="clerk-portrait" src={loc.clerkPortrait} alt={loc.clerkName} />
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-              <h2 className="display" style={{ margin: 0, fontSize: '1.15rem', lineHeight: 1.15 }}>
+              <h2 className="display" style={{ margin: 0, fontSize: '1.12rem', lineHeight: 1.15 }}>
                 {loc.name}
               </h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-xs"
                 onClick={() => soundEngine.speak(speech, loc.clerkVoice)}
-                title="Replay voice"
+                title="Replay clerk voice"
               >
                 <Volume2 size={14} />
               </button>
@@ -1045,15 +1045,69 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
           </div>
         </div>
 
-        <div className="interior-body">
-          {renderWorkBanner()}
-          {renderContent()}
+        {/* Classic Sierra Two-Column Interior Stage (Left: Big Illustrated Clerk Counter, Right: Crisp Interactive Menu) */}
+        <div className="sierra-interior-split">
+          <aside className="clerk-stage-pane desktop-only">
+            <div className="clerk-stage-banner" style={{ borderBottomColor: loc.accent }}>
+              <span className="clerk-banner-dot" style={{ background: loc.accent }} />
+              <div>
+                <h2 className="display" style={{ margin: 0, fontSize: '1.22rem', lineHeight: 1.1 }}>
+                  {loc.name}
+                </h2>
+                <div style={{ fontSize: '0.73rem', color: 'var(--ink-soft)', marginTop: 2 }}>
+                  {loc.clerkName}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline btn-xs"
+                style={{ marginLeft: 'auto' }}
+                onClick={() => soundEngine.speak(speech, loc.clerkVoice)}
+                title="Replay clerk voice"
+              >
+                <Volume2 size={14} />
+              </button>
+            </div>
+
+            <div className={`clerk-big-frame ${isSpeaking ? 'speaking' : ''}`}>
+              <img src={loc.clerkPortrait} alt={loc.clerkName} className="clerk-big-art" />
+              {isSpeaking && <span className="clerk-talking-badge">Speaking</span>}
+            </div>
+
+            <div className="clerk-comic-bubble">
+              &ldquo;{speech}&rdquo;
+            </div>
+
+            <div className="clerk-stage-footer">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <TownClock hoursRemaining={player.hoursRemaining} size={44} />
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '0.66rem', fontWeight: 800, color: 'var(--ink-soft)', textTransform: 'uppercase' }}>
+                    Pocket Cash
+                  </div>
+                  <div className="mono" style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--sage)' }}>
+                    ${player.cash.toLocaleString()}
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={onLeave}>
+                {player.hoursRemaining <= 0 ? 'Done — End Week' : 'Step Back Outside'}
+              </button>
+            </div>
+          </aside>
+
+          <div className="interior-body interior-counter-pane">
+            {renderWorkBanner()}
+            {renderContent()}
+          </div>
         </div>
 
-        <div className="interior-footer">
+        {/* Mobile Bottom Footer */}
+        <div className="interior-footer mobile-interior-footer">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <TownClock hoursRemaining={player.hoursRemaining} size={40} />
-            <div className="mono" style={{ fontSize: '0.84rem', fontWeight: 800 }}>
+            <div className="mono" style={{ fontSize: '0.88rem', fontWeight: 800 }}>
               <span style={{ color: 'var(--sage)' }}>${player.cash.toLocaleString()}</span>
             </div>
           </div>

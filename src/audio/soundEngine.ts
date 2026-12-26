@@ -1,4 +1,5 @@
 import type { EditionId } from '../game/types';
+import { VOICE_CLIPS, VOICE_EXACT_MAP } from './voiceManifest';
 
 export type SfxName =
   | 'click'
@@ -40,116 +41,70 @@ export interface AudioSettings {
   sfxVolume: number;
 }
 
-const VOICE_PROFILES: Record<ClerkVoiceId, { pitch: number; rate: number; preferFemale?: boolean }> = {
-  burgers: { pitch: 1.22, rate: 1.12 },
-  bank: { pitch: 0.9, rate: 0.96 },
-  professor: { pitch: 1.05, rate: 1.03 },
-  clothing: { pitch: 1.18, rate: 1.06, preferFemale: true },
-  rent: { pitch: 0.78, rate: 0.94 },
-  employment: { pitch: 1.02, rate: 0.98, preferFemale: true },
-  pawn: { pitch: 0.84, rate: 0.96 },
-  market: { pitch: 1.08, rate: 1.02 },
-  socket: { pitch: 1.14, rate: 1.12 },
-  zmart: { pitch: 0.95, rate: 1.0 },
-  willy: { pitch: 0.76, rate: 1.08 },
-  narrator: { pitch: 1.0, rate: 1.02 },
+const SFX_MP3_MAP: Partial<Record<SfxName, string>> = {
+  cash: '/assets/audio/sfx_cash.mp3',
+  work: '/assets/audio/sfx_cash.mp3',
+  graduate: '/assets/audio/sfx_diploma.mp3',
+  lottery: '/assets/audio/sfx_hired.mp3',
+  weekend: '/assets/audio/sfx_weekend.mp3',
+  willy: '/assets/audio/sfx_willy.mp3',
+  reject: '/assets/audio/sfx_oops.mp3',
+  barrel: '/assets/audio/sfx_oops.mp3',
+  crash: '/assets/audio/sfx_oops.mp3',
+  victory: '/assets/audio/sfx_victory.mp3',
 };
 
-// Warm musical note frequencies (Hz)
-const NOTE: Record<string, number> = {
-  C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98.0, A2: 110.0, Bb2: 116.54, B2: 123.47,
-  C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, G3: 196.0, Ab3: 207.65, A3: 220.0, Bb3: 233.08, B3: 246.94,
-  C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, Ab4: 415.3, A4: 440.0, Bb4: 466.16, B4: 493.88,
-  C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0, Bb5: 932.33, B5: 987.77,
-  C6: 1046.5,
+const CLERK_FALLBACK_GREETINGS: Record<ClerkVoiceId, string[]> = {
+  burgers: ['burgers_g1', 'burgers_g2', 'burgers_g3', 'burgers_g4'],
+  bank: ['bank_g1', 'bank_g2', 'bank_g3', 'bank_g4'],
+  professor: ['uni_g1', 'uni_g2', 'uni_g3', 'uni_g4'],
+  clothing: ['clothing_g1', 'clothing_g2', 'clothing_g3', 'clothing_g4'],
+  rent: ['rent_g1', 'rent_g2', 'rent_g3', 'rent_g4'],
+  employment: ['emp_g1', 'emp_g2', 'emp_g3', 'emp_g4'],
+  pawn: ['pawn_g1', 'pawn_g2', 'pawn_g3', 'pawn_g4'],
+  market: ['market_g1', 'market_g2', 'market_g3', 'market_g4'],
+  socket: ['socket_g1', 'socket_g2', 'socket_g3', 'socket_g4'],
+  zmart: ['zmart_g1', 'zmart_g2', 'zmart_g3', 'zmart_g4'],
+  willy: ['ev_willy'],
+  narrator: ['ev_weekend'],
 };
 
-// Classic 1991 jaunty swing-jazz progression (8-bar sunlit Sierra sitcom feel)
-const CLASSIC_CHORDS: string[][] = [
-  ['C4', 'E4', 'G4', 'B4'],
-  ['A3', 'C4', 'E4', 'G4'],
-  ['D4', 'F4', 'A4', 'C5'],
-  ['G3', 'B3', 'D4', 'F4'],
-  ['E4', 'G4', 'B4', 'D5'],
-  ['A3', 'C4', 'E4', 'G4'],
-  ['D4', 'F4', 'A4', 'C5'],
-  ['G3', 'B3', 'D4', 'F4'],
-];
-
-const CLASSIC_BASS: string[] = [
-  'C3', 'E3', 'G3', 'A3',
-  'A2', 'C3', 'E3', 'G3',
-  'D3', 'F3', 'A3', 'C3',
-  'G2', 'B2', 'D3', 'F3',
-  'E3', 'G3', 'B3', 'D3',
-  'A2', 'C3', 'E3', 'A3',
-  'D3', 'F3', 'A3', 'F3',
-  'G2', 'B2', 'D3', 'G3',
-];
-
-const CLASSIC_MELODY: (string | null)[] = [
-  'E5', null, 'G5', 'A5', 'G5', null, 'E5', 'D5',
-  'C5', null, 'E5', 'G5', 'E5', null, null, null,
-  'F5', null, 'A5', 'G5', 'F5', 'E5', 'D5', 'C5',
-  'D5', null, 'B4', 'G4', 'B4', null, 'D5', null,
-  'G5', null, 'B5', 'A5', 'G5', null, 'E5', 'D5',
-  'C5', 'E5', 'G5', 'A5', 'G5', null, null, null,
-  'A5', null, 'F5', 'D5', 'E5', null, 'C5', 'D5',
-  'B4', null, 'D5', 'G5', 'E5', null, null, null,
-];
-
-// Modern sunlit neo-soul / lo-fi groove
-const MODERN_CHORDS: string[][] = [
-  ['F3', 'A3', 'C4', 'E4'],
-  ['E3', 'G3', 'B3', 'D4'],
-  ['D3', 'F3', 'A3', 'C4'],
-  ['C3', 'E3', 'G3', 'B3'],
-  ['Bb3', 'D4', 'F4', 'A4'],
-  ['A3', 'C4', 'E4', 'G4'],
-  ['G3', 'Bb3', 'D4', 'F4'],
-  ['C4', 'E4', 'G4', 'Bb4'],
-];
-
-const MODERN_BASS: string[] = [
-  'F2', 'F2', 'C3', 'A2',
-  'E2', 'E2', 'B2', 'G2',
-  'D2', 'D2', 'A2', 'F2',
-  'C2', 'C2', 'G2', 'E2',
-  'Bb2', 'Bb2', 'F3', 'D3',
-  'A2', 'A2', 'E3', 'C3',
-  'G2', 'G2', 'D3', 'Bb2',
-  'C2', 'G2', 'Bb2', 'C3',
-];
-
-const MODERN_MELODY: (string | null)[] = [
-  'A4', null, 'C5', null, 'E5', null, 'D5', 'C5',
-  'B4', null, 'D5', null, 'G4', null, null, null,
-  'A4', null, 'C5', 'D5', 'F5', null, 'E5', 'D5',
-  'E5', null, 'C5', null, 'G4', null, null, null,
-  'D5', null, 'F5', null, 'A5', null, 'G5', 'F5',
-  'E5', null, 'C5', null, 'A4', null, null, null,
-  'Bb4', null, 'D5', 'F5', 'G5', null, 'F5', 'D5',
-  'E5', null, 'G5', null, 'C5', null, null, null,
-];
+const CLERK_FALLBACK_BUY: Partial<Record<ClerkVoiceId, string[]>> = {
+  burgers: ['burgers_b1', 'burgers_b2', 'burgers_b3', 'burgers_b4'],
+  clothing: ['clothing_b1', 'clothing_b2', 'clothing_b3', 'clothing_b4'],
+  socket: ['socket_b1', 'socket_b2', 'socket_b3', 'socket_b4'],
+  zmart: ['zmart_b1', 'zmart_b2', 'zmart_b3', 'zmart_b4'],
+  market: ['market_b1', 'market_b2', 'market_b3', 'market_b4'],
+  pawn: ['pawn_deal'],
+  bank: ['bank_trade'],
+};
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  private musicTimer: number | null = null;
-  private step = 0;
+  private musicAudio: HTMLAudioElement | null = null;
+  private voiceAudio: HTMLAudioElement | null = null;
+  private sfxCache = new Map<string, HTMLAudioElement>();
+  private currentTrackUrl = '';
   private edition: EditionId = 'classic';
+  private unlocked = false;
+  private musicDucked = false;
+  private stepParity = 0;
   private speakingListener: ((speaking: boolean) => void) | null = null;
+
   private settings: AudioSettings = {
     musicEnabled: true,
     sfxEnabled: true,
     voiceEnabled: true,
     musicVolume: 0.34,
-    sfxVolume: 0.65,
+    sfxVolume: 0.72,
   };
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
@@ -159,9 +114,30 @@ class SoundEngine {
     return this.ctx;
   }
 
+  private getEffectiveMusicVolume(): number {
+    const base = Math.max(0, Math.min(1, this.settings.musicVolume));
+    return this.musicDucked ? base * 0.32 : base;
+  }
+
+  private syncMusicVolume() {
+    if (this.musicAudio) {
+      this.musicAudio.volume = this.getEffectiveMusicVolume();
+    }
+  }
+
+  private setMusicDucked(duck: boolean) {
+    this.musicDucked = duck;
+    this.syncMusicVolume();
+  }
+
+  /**
+   * Must be called synchronously inside a user click or touchend handler
+   * to reliably unlock iOS Safari & standalone PWA audio.
+   */
   public unlock() {
+    this.unlocked = true;
     this.ensureContext();
-    if (this.settings.musicEnabled && this.musicTimer === null) {
+    if (this.settings.musicEnabled) {
       this.startMusic(this.edition);
     }
   }
@@ -174,8 +150,9 @@ class SoundEngine {
     this.settings = { ...this.settings, ...partial };
     if (!this.settings.musicEnabled) {
       this.stopMusic();
-    } else if (this.ctx && this.musicTimer === null) {
+    } else if (this.unlocked) {
       this.startMusic(this.edition);
+      this.syncMusicVolume();
     }
     if (!this.settings.voiceEnabled) {
       this.stopVoice();
@@ -188,23 +165,36 @@ class SoundEngine {
 
   public startMusic(edition: EditionId) {
     this.edition = edition;
-    if (!this.settings.musicEnabled) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    if (this.musicTimer !== null) {
-      window.clearInterval(this.musicTimer);
+    if (typeof window === 'undefined' || !this.settings.musicEnabled) return;
+
+    const trackUrl =
+      edition === 'classic'
+        ? '/assets/audio/music_classic.mp3'
+        : '/assets/audio/music_modern.mp3';
+
+    if (!this.musicAudio) {
+      this.musicAudio = new Audio(trackUrl);
+      this.musicAudio.loop = true;
+      this.musicAudio.preload = 'auto';
+      this.currentTrackUrl = trackUrl;
+    } else if (this.currentTrackUrl !== trackUrl) {
+      this.musicAudio.pause();
+      this.musicAudio.src = trackUrl;
+      this.musicAudio.currentTime = 0;
+      this.currentTrackUrl = trackUrl;
     }
-    const stepMs = edition === 'classic' ? 235 : 265;
-    this.musicTimer = window.setInterval(() => {
-      if (!this.settings.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
-      this.playMusicStep();
-    }, stepMs);
+
+    this.musicAudio.volume = this.getEffectiveMusicVolume();
+    if (this.musicAudio.paused) {
+      this.musicAudio.play().catch(() => {
+        // Autoplay may wait for first synchronous click/touchend unlock()
+      });
+    }
   }
 
   public stopMusic() {
-    if (this.musicTimer !== null) {
-      window.clearInterval(this.musicTimer);
-      this.musicTimer = null;
+    if (this.musicAudio && !this.musicAudio.paused) {
+      this.musicAudio.pause();
     }
   }
 
@@ -228,7 +218,7 @@ class SoundEngine {
     filter.frequency.setValueAtTime(filterHz, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, volume), now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, volume), now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(filter);
@@ -238,205 +228,173 @@ class SoundEngine {
     osc.stop(now + duration + 0.03);
   }
 
-  private playBrush(volume: number, delay = 0) {
+  private playNoiseTap(volume: number, highpassHz = 1200, dur = 0.04) {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    const now = ctx.currentTime + delay;
-    const bufferSize = Math.floor(ctx.sampleRate * 0.045);
+    const now = ctx.currentTime;
+    const bufferSize = Math.max(64, Math.floor(ctx.sampleRate * dur));
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
     }
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(4200, now);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(highpassHz, now);
+    filter.Q.setValueAtTime(1.4, now);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
-    noise.connect(hp);
-    hp.connect(gain);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    noise.connect(filter);
+    filter.connect(gain);
     gain.connect(ctx.destination);
     noise.start(now);
   }
 
-  private playMusicStep() {
-    const vol = this.settings.musicVolume;
-    const chords = this.edition === 'classic' ? CLASSIC_CHORDS : MODERN_CHORDS;
-    const bass = this.edition === 'classic' ? CLASSIC_BASS : MODERN_BASS;
-    const melody = this.edition === 'classic' ? CLASSIC_MELODY : MODERN_MELODY;
-
-    const idx64 = this.step % 64;
-    const bar = Math.floor(idx64 / 8) % chords.length;
-    const beatInBar = idx64 % 8;
-
-    // Warm Rhodes chord on beat 0 and syncopated beat 5
-    if (beatInBar === 0 || beatInBar === 5) {
-      const chord = chords[bar];
-      const dur = beatInBar === 0 ? 0.72 : 0.42;
-      chord.forEach((n, i) => {
-        const f = NOTE[n];
-        if (f) this.playTone(f, dur, 'triangle', vol * 0.095, i * 0.012, 1600);
-      });
+  private playAudioClip(url: string, volume: number) {
+    if (typeof window === 'undefined') return;
+    try {
+      let base = this.sfxCache.get(url);
+      if (!base) {
+        base = new Audio(url);
+        base.preload = 'auto';
+        this.sfxCache.set(url, base);
+      }
+      const clip = base.cloneNode(true) as HTMLAudioElement;
+      clip.volume = Math.max(0, Math.min(1, volume));
+      clip.play().catch(() => {});
+    } catch {
+      // ignore
     }
-
-    // Walking / groove bass every 2 steps
-    if (idx64 % 2 === 0) {
-      const bNote = bass[Math.floor(idx64 / 2) % bass.length];
-      const f = NOTE[bNote];
-      if (f) this.playTone(f, 0.34, 'sine', vol * 0.22, 0, 520);
-    }
-
-    // Marimba / vibraphone lead melody
-    const mNote = melody[idx64];
-    if (mNote && NOTE[mNote]) {
-      this.playTone(
-        NOTE[mNote],
-        0.34,
-        this.edition === 'classic' ? 'sine' : 'triangle',
-        vol * 0.13,
-        0,
-        2400
-      );
-    }
-
-    // Gentle brushed hi-hat swing
-    if (beatInBar === 2 || beatInBar === 6) {
-      this.playBrush(vol * 0.045);
-    } else if (beatInBar === 0) {
-      this.playTone(62, 0.09, 'sine', vol * 0.16, 0, 180);
-    }
-
-    this.step = (this.step + 1) % 64;
   }
 
   public playSfx(name: SfxName) {
     if (!this.settings.sfxEnabled) return;
-    const v = this.settings.sfxVolume * 0.32;
+
+    // Studio-rendered FluidSynth musical stingers!
+    const mp3 = SFX_MP3_MAP[name];
+    if (mp3) {
+      this.playAudioClip(mp3, this.settings.sfxVolume * 0.8);
+      return;
+    }
+
+    const v = this.settings.sfxVolume * 0.28;
     switch (name) {
       case 'click':
-        this.playTone(540, 0.06, 'triangle', v * 0.45, 0, 1800);
+        this.playTone(580, 0.055, 'triangle', v * 0.4, 0, 1800);
         break;
-      case 'footstep':
-        this.playTone(210 + Math.random() * 40, 0.055, 'triangle', v * 0.4, 0, 700);
+      case 'footstep': {
+        // Warm alternating cobblestone shoe-tap foley!
+        this.stepParity = 1 - this.stepParity;
+        const baseFreq = this.stepParity === 0 ? 185 : 225;
+        this.playTone(baseFreq, 0.045, 'triangle', v * 0.34, 0, 620);
+        this.playNoiseTap(v * 0.28, this.stepParity === 0 ? 1100 : 1450, 0.032);
         break;
+      }
       case 'doorbell':
-        this.playTone(NOTE.E5, 0.24, 'sine', v * 0.75, 0, 3200);
-        this.playTone(NOTE.C5, 0.34, 'sine', v * 0.65, 0.14, 3200);
-        break;
-      case 'cash':
-        this.playTone(NOTE.B5, 0.08, 'triangle', v * 0.65, 0, 4200);
-        this.playTone(NOTE.E5 * 2, 0.28, 'sine', v * 0.75, 0.07, 4500);
-        this.playBrush(v * 0.25, 0.02);
-        break;
-      case 'work':
-        this.playTone(NOTE.C5, 0.09, 'triangle', v * 0.55, 0);
-        this.playTone(NOTE.E5, 0.09, 'triangle', v * 0.55, 0.08);
-        this.playTone(NOTE.G5, 0.18, 'sine', v * 0.65, 0.16);
+        // Classic brass storefront shop bell (bright two-chime!)
+        this.playTone(1318.5, 0.22, 'sine', v * 0.55, 0, 3800);
+        this.playTone(1046.5, 0.34, 'sine', v * 0.5, 0.11, 3800);
         break;
       case 'study':
-        this.playTone(NOTE.D5, 0.11, 'sine', v * 0.55, 0);
-        this.playTone(NOTE.Fs4 * 2, 0.11, 'sine', v * 0.55, 0.09);
-        this.playTone(NOTE.A5, 0.2, 'sine', v * 0.6, 0.18);
-        break;
-      case 'graduate':
-        ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => {
-          this.playTone(NOTE[n], i === 3 ? 0.65 : 0.18, 'triangle', v * 0.75, i * 0.12, 3400);
-        });
+        this.playTone(587.3, 0.11, 'triangle', v * 0.45, 0, 2600);
+        this.playTone(739.9, 0.11, 'triangle', v * 0.45, 0.08, 2600);
+        this.playTone(880.0, 0.22, 'sine', v * 0.52, 0.16, 2800);
         break;
       case 'relax':
-        ['F4', 'A4', 'C5', 'E5'].forEach((n, i) => {
-          this.playTone(NOTE[n], 0.55, 'sine', v * 0.5, i * 0.09, 1800);
+        [349.2, 440, 523.3, 659.3].forEach((f, i) => {
+          this.playTone(f, 0.52, 'sine', v * 0.42, i * 0.09, 1700);
         });
-        break;
-      case 'reject':
-        this.playTone(NOTE.Eb4, 0.2, 'sawtooth', v * 0.35, 0, 900);
-        this.playTone(NOTE.D4, 0.36, 'sawtooth', v * 0.35, 0.2, 800);
-        break;
-      case 'willy':
-        ['E3', 'G3', 'Bb3', 'A3', 'Eb3'].forEach((n, i) => {
-          this.playTone(NOTE[n], 0.18, 'sawtooth', v * 0.45, i * 0.13, 1000);
-        });
-        break;
-      case 'crash':
-        ['G4', 'Fs4', 'E4', 'Eb4', 'C4'].forEach((n, i) => {
-          this.playTone(NOTE[n], 0.24, 'sawtooth', v * 0.4, i * 0.1, 1100);
-        });
-        break;
-      case 'lottery':
-        ['C5', 'E5', 'G5', 'B5', 'C6', 'G5', 'C6'].forEach((n, i) => {
-          this.playTone(NOTE[n], 0.2, 'sine', v * 0.75, i * 0.08, 4200);
-        });
-        break;
-      case 'weekend':
-        ['G4', 'C5', 'E5', 'G5', 'E5', 'G5'].forEach((n, i) => {
-          this.playTone(NOTE[n], i === 5 ? 0.4 : 0.11, 'triangle', v * 0.55, i * 0.085, 2800);
-        });
-        break;
-      case 'barrel':
-        this.playTone(NOTE.G4, 0.14, 'triangle', v * 0.5, 0);
-        this.playTone(NOTE.Eb4, 0.16, 'triangle', v * 0.5, 0.13);
-        this.playTone(NOTE.C4, 0.34, 'triangle', v * 0.55, 0.27);
         break;
       case 'newspaper':
-        this.playBrush(v * 0.45, 0);
-        this.playTone(NOTE.D5, 0.1, 'triangle', v * 0.5, 0.05);
-        this.playTone(NOTE.G5, 0.16, 'triangle', v * 0.5, 0.14);
-        break;
-      case 'victory':
-        ['C5', 'E5', 'G5', 'C6', 'G5', 'C6'].forEach((n, i) => {
-          this.playTone(NOTE[n], i === 5 ? 0.9 : 0.18, 'triangle', v * 0.85, i * 0.13, 3800);
-        });
+        this.playNoiseTap(v * 0.42, 2200, 0.06);
+        this.playTone(587.3, 0.1, 'triangle', v * 0.4, 0.05);
+        this.playTone(784.0, 0.16, 'triangle', v * 0.45, 0.13);
         break;
     }
   }
 
-  public speak(text: string, voiceId: ClerkVoiceId = 'narrator') {
-    if (!this.settings.voiceEnabled) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      const profile = VOICE_PROFILES[voiceId] || VOICE_PROFILES.narrator;
-      utter.pitch = profile.pitch;
-      utter.rate = profile.rate;
-      utter.volume = Math.min(1, this.settings.sfxVolume + 0.15);
+  private resolveVoiceUrl(text: string, voiceId: ClerkVoiceId): string | null {
+    const normalized = text.trim().toLowerCase();
+    if (VOICE_EXACT_MAP[normalized]) {
+      return VOICE_EXACT_MAP[normalized];
+    }
 
-      const voices = window.speechSynthesis.getVoices();
-      if (voices.length > 0) {
-        const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
-        if (enVoices.length > 0) {
-          const femaleHint = enVoices.find((v) => /samantha|karen|victoria|moira|zira|google us english/i.test(v.name));
-          const maleHint = enVoices.find((v) => /daniel|alex|fred|david|aaron|google uk english male/i.test(v.name));
-          if (profile.preferFemale && femaleHint) {
-            utter.voice = femaleHint;
-          } else if (!profile.preferFemale && maleHint) {
-            utter.voice = maleHint;
-          } else {
-            utter.voice = enVoices[0];
-          }
-        }
+    // Smart semantic match so every event & modern-edition line uses a real studio voice actor MP3!
+    if (/wild willy|mugg|robbed|burgled/i.test(text)) return VOICE_CLIPS.ev_willy;
+    if (/barrel/i.test(text)) return VOICE_CLIPS.ev_barrel;
+    if (/congrat|you won|beat jones|victory/i.test(text)) return VOICE_CLIPS.ev_victory;
+    if (/weekend/i.test(text)) return VOICE_CLIPS.ev_weekend;
+    if (/diploma|graduated|earned.*degree/i.test(text)) return VOICE_CLIPS.uni_diploma;
+    if (/studied|lecture|lesson/i.test(text)) return VOICE_CLIPS.uni_study;
+    if (/raise|promoted/i.test(text)) return VOICE_CLIPS.emp_raise;
+    if (/hired|you got the job|welcome aboard/i.test(text)) return VOICE_CLIPS.emp_hired;
+    if (/sorry|turned down|not qualified|no luck|try again/i.test(text)) return VOICE_CLIPS.emp_nope;
+    if (/paid.*rent|rent.*paid/i.test(text)) return VOICE_CLIPS.rent_paid;
+    if (/shift|earned \$|paycheck/i.test(text)) return VOICE_CLIPS.work_shift;
+    if (/pawned|redeemed/i.test(text)) return VOICE_CLIPS.pawn_deal;
+    if (/deposit|withdrew|shares|loan|t-bill/i.test(text)) return VOICE_CLIPS.bank_trade;
+    if (/bought|enjoy|thank you|purchase/i.test(text)) {
+      const buyPool = CLERK_FALLBACK_BUY[voiceId];
+      if (buyPool && buyPool.length > 0) {
+        const pick = buyPool[Math.floor(Math.random() * buyPool.length)];
+        return VOICE_CLIPS[pick] || null;
       }
+    }
 
-      utter.onstart = () => this.speakingListener?.(true);
-      utter.onend = () => this.speakingListener?.(false);
-      utter.onerror = () => this.speakingListener?.(false);
-      window.speechSynthesis.speak(utter);
+    const pool = CLERK_FALLBACK_GREETINGS[voiceId] || CLERK_FALLBACK_GREETINGS.narrator;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    return VOICE_CLIPS[pick] || null;
+  }
+
+  /**
+   * Plays a pre-recorded studio neural voice actor MP3 and gently ducks the soundtrack.
+   * Never uses robotic browser window.speechSynthesis!
+   */
+  public speak(text: string, voiceId: ClerkVoiceId = 'narrator') {
+    if (!this.settings.voiceEnabled || typeof window === 'undefined') return;
+    const url = this.resolveVoiceUrl(text, voiceId);
+    if (!url) return;
+
+    this.stopVoice();
+    try {
+      const audio = new Audio(url);
+      audio.volume = Math.min(1, this.settings.sfxVolume + 0.18);
+      this.voiceAudio = audio;
+
+      audio.onplay = () => {
+        this.setMusicDucked(true);
+        this.speakingListener?.(true);
+      };
+      const finish = () => {
+        if (this.voiceAudio === audio) {
+          this.voiceAudio = null;
+        }
+        this.setMusicDucked(false);
+        this.speakingListener?.(false);
+      };
+      audio.onended = finish;
+      audio.onerror = finish;
+      audio.play().catch(finish);
     } catch {
+      this.setMusicDucked(false);
       this.speakingListener?.(false);
     }
   }
 
   public stopVoice() {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (this.voiceAudio) {
       try {
-        window.speechSynthesis.cancel();
+        this.voiceAudio.pause();
+        this.voiceAudio.currentTime = 0;
       } catch {
         // ignore
       }
+      this.voiceAudio = null;
     }
+    this.setMusicDucked(false);
     this.speakingListener?.(false);
   }
 }

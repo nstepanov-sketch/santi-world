@@ -45,8 +45,11 @@ export const AudioMixerPopover: React.FC = () => {
             boxShadow: 'var(--shadow-lg)',
           }}
         >
-          <div style={{ fontWeight: 800, fontSize: '0.88rem', marginBottom: 10 }}>
-            Sound &amp; Voice Studio
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontWeight: 800, fontSize: '0.88rem' }}>Sound &amp; Voice Studio</span>
+            <button type="button" className="btn btn-ghost btn-xs" onClick={() => setOpen(false)} aria-label="Close audio studio">
+              ✕
+            </button>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -98,11 +101,15 @@ export const AudioMixerPopover: React.FC = () => {
               type="button"
               className="btn btn-outline btn-sm"
               onClick={() => {
+                soundEngine.unlock();
                 soundEngine.playSfx('cash');
-                soundEngine.speak('Welcome to Fast Lane Deluxe!', 'burgers');
+                soundEngine.speak(
+                  'Welcome to Monolith Burgers! Our soup today is Cream of Taco.',
+                  'burgers'
+                );
               }}
             >
-              Test Sound &amp; Voice
+              Test Music, SFX &amp; Voice
             </button>
           </div>
         </div>

@@ -31,6 +31,25 @@ import {
   uid,
 } from './engine.ts';
 import type { DurableId, GameState, LocationId } from './types';
+import type { SfxName } from '../audio/soundEngine';
+
+export interface AITurnStep {
+  id: string;
+  fromLocation: LocationId;
+  locationId: LocationId;
+  bubbleText: string;
+  sfx?: SfxName;
+  hoursRemaining: number;
+  stateAfter: GameState;
+}
+
+export interface AITurnPlan {
+  aiPlayerId: string;
+  aiPlayerName: string;
+  actions: string[];
+  steps: AITurnStep[];
+  finalState: GameState;
+}
 
 function goTo(state: GameState, target: LocationId): GameState {
   let s = state;
@@ -49,35 +68,59 @@ function goTo(state: GameState, target: LocationId): GameState {
 }
 
 /**
- * Executes a full strategic turn for an AI rival (Jones in Classic / Avery in Modern)
- * and appends a crisp AI Turn Recap modal for the human player.
+ * Plans and simulates a full strategic turn for an AI rival (Jones / Avery),
+ * recording every stop along the town loop so the UI can animate Jones walking
+ * smoothly along the sidewalk from storefront to storefront in real time!
  */
-export function runAITurn(initialState: GameState): GameState {
+export function planAITurn(initialState: GameState, includeSummaryModal = false): AITurnPlan {
   let s = initialState;
   const startPlayer = getActivePlayer(s);
-  if (!startPlayer.isAI) return s;
+  if (!startPlayer.isAI) {
+    return {
+      aiPlayerId: startPlayer.id,
+      aiPlayerName: startPlayer.name,
+      actions: [],
+      steps: [],
+      finalState: s,
+    };
+  }
 
   const aiId = startPlayer.id;
   const aiName = startPlayer.name;
   const ed = EDITIONS[s.edition];
   const actions: string[] = [];
+  const steps: AITurnStep[] = [];
 
   const stillMyTurn = () => getActivePlayer(s).id === aiId && !s.gameEnded;
   const me = () => getActivePlayer(s);
 
-  // If AI won at start of turn, stop immediately so victory modal displays!
+  const recordStep = (fromLoc: LocationId, targetLoc: LocationId, bubbleText: string, sfx?: SfxName) => {
+    actions.push(bubbleText);
+    const aiNow = s.players.find((p) => p.id === aiId);
+    steps.push({
+      id: uid('ai_step'),
+      fromLocation: fromLoc,
+      locationId: targetLoc,
+      bubbleText,
+      sfx,
+      hoursRemaining: aiNow ? aiNow.hoursRemaining : 0,
+      stateAfter: structuredClone(s),
+    });
+  };
+
   if (me().hasWon) {
-    return s;
+    return { aiPlayerId: aiId, aiPlayerName: aiName, actions, steps, finalState: s };
   }
 
   // 1. If short on cash for essentials, withdraw from Bank
   if (me().cash < 150 && me().bankBalance >= 200 && stillMyTurn()) {
+    const fromLoc = me().location;
     s = goTo(s, 'bank');
     if (stillMyTurn() && me().insideLocation && me().location === 'bank') {
       const withdrawAmt = Math.min(me().bankBalance, 400);
       const r = bankWithdraw(s, withdrawAmt);
       s = r.state;
-      if (r.ok) actions.push(`Withdrew $${withdrawAmt} at ${ed.locations.bank.shortName}`);
+      if (r.ok) recordStep(fromLoc, 'bank', `Withdrew $${withdrawAmt}`, 'cash');
     }
   }
 
@@ -85,16 +128,17 @@ export function runAITurn(initialState: GameState): GameState {
   if (stillMyTurn() && (isRentDueWeek(s.week) || me().rentExtensionActive)) {
     const secRent = getAdjustedPrice(BASE_SECURITY_RENT, s.economyReading);
     if (me().rentPaidMonthsAhead === 0 || (me().apartment === 'low_cost' && me().cash > secRent + 600)) {
+      const fromLoc = me().location;
       s = goTo(s, 'rent_office');
       if (stillMyTurn() && me().insideLocation && me().location === 'rent_office') {
         if (me().apartment === 'low_cost' && me().cash > secRent + 500) {
           const sw = switchApartment(s, 'security');
           s = sw.state;
-          if (sw.ok) actions.push(`Upgraded to ${ed.locations.security_apts.shortName}!`);
+          if (sw.ok) recordStep(fromLoc, 'rent_office', `Upgraded to ${ed.locations.security_apts.shortName}!`, 'cash');
         } else if (me().rentPaidMonthsAhead === 0) {
           const pr = payRent(s);
           s = pr.state;
-          if (pr.ok) actions.push(`Paid $${me().lockedRent} monthly rent`);
+          if (pr.ok) recordStep(fromLoc, 'rent_office', `Paid $${me().lockedRent} rent`, 'cash');
         }
       }
     }
@@ -109,6 +153,7 @@ export function runAITurn(initialState: GameState): GameState {
       (me().clothes.casual <= 1 && me().clothes.dress === 0 && me().clothes.business === 0);
 
     if (needsClothes) {
+      const fromLoc = me().location;
       s = goTo(s, 'qt_clothing');
       if (stillMyTurn() && me().insideLocation && me().location === 'qt_clothing') {
         const targetItem =
@@ -121,12 +166,12 @@ export function runAITurn(initialState: GameState): GameState {
         const r = buyStoreItem(s, targetItem);
         if (r.ok) {
           s = r.state;
-          actions.push(`Bought ${targetItem.name}`);
+          recordStep(fromLoc, 'qt_clothing', `Bought ${targetItem.name}`, 'cash');
         } else {
           const r2 = buyStoreItem(s, fallbackItem);
           if (r2.ok) {
             s = r2.state;
-            actions.push(`Bought ${fallbackItem.name}`);
+            recordStep(fromLoc, 'qt_clothing', `Bought ${fallbackItem.name}`, 'cash');
           }
         }
       }
@@ -138,22 +183,24 @@ export function runAITurn(initialState: GameState): GameState {
     const fed = me().ateFastFoodThisTurn || (hasDurable(me(), 'refrigerator') && me().freshFood >= 1);
     if (!fed) {
       if (hasDurable(me(), 'refrigerator') && me().cash >= getAdjustedPrice(100, s.economyReading)) {
+        const fromLoc = me().location;
         s = goTo(s, 'blacks_market');
         if (stillMyTurn() && me().insideLocation && me().location === 'blacks_market') {
           const r = buyStoreItem(s, ed.freshFoodItems[1]);
           if (r.ok) {
             s = r.state;
-            actions.push(`Stocked groceries at ${ed.locations.blacks_market.shortName}`);
+            recordStep(fromLoc, 'blacks_market', 'Stocked fresh groceries', 'cash');
           }
         }
       } else {
+        const fromLoc = me().location;
         s = goTo(s, 'monolith_burgers');
         if (stillMyTurn() && me().insideLocation && me().location === 'monolith_burgers') {
           const meal = me().cash >= getAdjustedPrice(89, s.economyReading) ? ed.fastFoodItems[2] : ed.fastFoodItems[0];
           const r = buyStoreItem(s, meal);
           if (r.ok) {
             s = r.state;
-            actions.push(`Grabbed ${meal.name} at ${ed.locations.monolith_burgers.shortName}`);
+            recordStep(fromLoc, 'monolith_burgers', `Grabbed ${meal.name}`, 'cash');
           }
         }
       }
@@ -176,16 +223,17 @@ export function runAITurn(initialState: GameState): GameState {
 
     const bestJob = qualifiedJobs[0];
     if (bestJob && (!me().job || bestJob.wage >= currentWage + 4)) {
+      const fromLoc = me().location;
       s = goTo(s, 'employment_office');
       if (stillMyTurn() && me().insideLocation && me().location === 'employment_office') {
         const res = applyForJob(s, bestJob.j.id);
         s = res.state;
         if (res.ok) {
-          actions.push(`Landed ${bestJob.j.title} ($${bestJob.wage}/hr)`);
+          recordStep(fromLoc, 'employment_office', `Hired: ${bestJob.j.title} ($${bestJob.wage}/hr)!`, 'graduate');
         } else if (!me().job) {
           const fallback = applyForJob(s, 'mb_cook');
           s = fallback.state;
-          if (fallback.ok) actions.push(`Started as ${ed.jobs[0].title}`);
+          if (fallback.ok) recordStep(fromLoc, 'employment_office', `Hired: ${ed.jobs[0].title}!`, 'work');
         }
       }
     }
@@ -199,6 +247,7 @@ export function runAITurn(initialState: GameState): GameState {
     const avail = getAvailableDegrees(s, me());
     if (avail.length > 0) {
       const activeDeg = avail.find((d) => (me().courseProgress[d] || 0) > 0) || avail[0];
+      const fromLoc = me().location;
       s = goTo(s, 'hitech_u');
       if (stillMyTurn() && me().insideLocation && me().location === 'hitech_u') {
         if (me().enrolledCredits === 0 && !(me().courseProgress[activeDeg] || 0)) {
@@ -214,12 +263,12 @@ export function runAITurn(initialState: GameState): GameState {
           if (!r.ok) break;
           studied += 1;
           if (me().degrees.includes(activeDeg)) {
-            actions.push(`Graduated with ${ed.degrees[activeDeg].shortName}!`);
+            recordStep(fromLoc, 'hitech_u', `Graduated: ${ed.degrees[activeDeg].shortName}!`, 'graduate');
             break;
           }
         }
         if (studied > 0 && !me().degrees.includes(activeDeg)) {
-          actions.push(`Studied ${ed.degrees[activeDeg].shortName} (${studied}x)`);
+          recordStep(fromLoc, 'hitech_u', `Studied ${ed.degrees[activeDeg].shortName} (${studied}x)`, 'study');
         }
       }
     }
@@ -229,42 +278,53 @@ export function runAITurn(initialState: GameState): GameState {
   if (stillMyTurn() && me().cash >= 700 && me().hoursRemaining >= 8) {
     const wishlist: DurableId[] = ['refrigerator', 'microwave', 'hot_tub', 'color_tv', 'stereo', 'computer'];
     const targetDur = wishlist.find(
-      (d) => !hasDurable(me(), d) && typeof ed.durables[d].socketPrice === 'number' && me().cash >= getAdjustedPrice(ed.durables[d].socketPrice!, s.economyReading) + 250
+      (d) =>
+        !hasDurable(me(), d) &&
+        typeof ed.durables[d].socketPrice === 'number' &&
+        me().cash >= getAdjustedPrice(ed.durables[d].socketPrice!, s.economyReading) + 250
     );
     if (targetDur) {
+      const fromLoc = me().location;
       s = goTo(s, 'socket_city');
       if (stillMyTurn() && me().insideLocation && me().location === 'socket_city') {
         const r = buyDurable(s, targetDur, 'socket_city');
         s = r.state;
-        if (r.ok) actions.push(`Bought ${ed.durables[targetDur].name}`);
+        if (r.ok) recordStep(fromLoc, 'socket_city', `Bought ${ed.durables[targetDur].name}!`, 'cash');
       }
     }
   }
 
   // Relax if low relaxation or needs happiness
-  if (stillMyTurn() && (me().relaxation <= 14 || (!progress.met.happiness && !me().relaxedThisTurn)) && me().hoursRemaining >= 10) {
+  if (
+    stillMyTurn() &&
+    (me().relaxation <= 14 || (!progress.met.happiness && !me().relaxedThisTurn)) &&
+    me().hoursRemaining >= 10
+  ) {
     const home = getApartmentLocation(me().apartment);
+    const fromLoc = me().location;
     s = goTo(s, home);
     if (stillMyTurn() && me().insideLocation && me().location === home) {
       const r = relaxAtHome(s);
       s = r.state;
-      if (r.ok) actions.push('Relaxed at home');
+      if (r.ok) recordStep(fromLoc, home, 'Relaxed at home', 'relax');
     }
   }
 
   // Work remaining hours!
   if (stillMyTurn() && me().job && meetsUniformRequirement(me(), me().job!.uniform) && me().hoursRemaining >= 6) {
     const workLoc = me().job!.locationId;
+    const fromLoc = me().location;
     s = goTo(s, workLoc);
     if (stillMyTurn() && me().insideLocation && me().location === workLoc) {
       const r = workShift(s, 8);
       s = r.state;
-      if (r.ok) actions.push(`Worked shifts as ${me().job!.title}`);
+      if (r.ok) recordStep(fromLoc, workLoc, `Worked shifts as ${me().job!.title}`, 'work');
     }
   }
 
   // Protect excess cash in Bank or T-Bills if near Bank or carrying > $900
   if (stillMyTurn() && me().cash >= 900 && me().hoursRemaining >= 6) {
+    const fromLoc = me().location;
     s = goTo(s, 'bank');
     if (stillMyTurn() && me().insideLocation && me().location === 'bank') {
       const safeKeep = 350;
@@ -273,36 +333,51 @@ export function runAITurn(initialState: GameState): GameState {
         s = visitBroker(s).state;
         const tb = tradeStock(s, 'tbills', 'buy', Math.floor(toSave / 100));
         s = tb.state;
-        if (tb.ok) actions.push(`Invested in ${ed.stocks.tbills.name}`);
+        if (tb.ok) recordStep(fromLoc, 'bank', `Invested in ${ed.stocks.tbills.name}`, 'cash');
       } else {
         const dep = bankDeposit(s, toSave);
         s = dep.state;
-        if (dep.ok) actions.push(`Deposited $${toSave}`);
+        if (dep.ok) recordStep(fromLoc, 'bank', `Deposited $${toSave}`, 'cash');
       }
     }
   }
 
-  // Finish AI turn cleanly
+  // Finish AI turn cleanly (walk back home visually on final step!)
   if (stillMyTurn()) {
     const ended = endPlayerTurn(s);
     s = ended.state;
   }
 
-  const aiAfter = s.players.find((p) => p.id === aiId);
-  if (aiAfter) {
-    const prog = getGoalProgress(aiAfter, s.stocks);
-    s.pendingModals.unshift({
-      id: uid('ai_recap'),
-      kind: 'ai_summary',
-      title: `${aiName}'s Week Summary`,
-      subtitle: `Overall Goal Progress: ${prog.overallPct}%`,
-      body:
-        actions.length > 0
-          ? actions.join(' • ')
-          : `${aiName} cruised through town planning their next big move.`,
-      portrait: '/assets/portraits/jones_rival.webp',
-    });
+  if (includeSummaryModal) {
+    const aiAfter = s.players.find((p) => p.id === aiId);
+    if (aiAfter) {
+      const prog = getGoalProgress(aiAfter, s.stocks);
+      s.pendingModals.unshift({
+        id: uid('ai_recap'),
+        kind: 'ai_summary',
+        title: `${aiName}'s Week Summary`,
+        subtitle: `Overall Goal Progress: ${prog.overallPct}%`,
+        body:
+          actions.length > 0
+            ? actions.join(' • ')
+            : `${aiName} cruised through town planning their next big move.`,
+        portrait: '/assets/portraits/jones_rival.webp',
+      });
+    }
   }
 
-  return s;
+  return {
+    aiPlayerId: aiId,
+    aiPlayerName: aiName,
+    actions,
+    steps,
+    finalState: s,
+  };
+}
+
+/**
+ * Backward-compatible synchronous AI turn runner (used by tests & instant skip).
+ */
+export function runAITurn(initialState: GameState): GameState {
+  return planAITurn(initialState, true).finalState;
 }

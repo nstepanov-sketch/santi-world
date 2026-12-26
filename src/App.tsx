@@ -15,7 +15,7 @@ import { soundEngine } from './audio/soundEngine';
 import { AudioMixerPopover } from './components/AudioMixerPopover';
 import { BuildingInteriorModal } from './components/BuildingInteriorModal';
 import { EventModal } from './components/EventModal';
-import { GameBoard } from './components/GameBoard';
+import { GameBoard, type LiveActorMotion } from './components/GameBoard';
 import { MainMenu } from './components/MainMenu';
 import { PlayerDrawer } from './components/PlayerDrawer';
 import { PrivateGate } from './components/PrivateGate';
@@ -37,7 +37,7 @@ import {
   type OnlineRoomRecord,
   type SavedGameRecord,
 } from './firebase/cloudService';
-import { runAITurn } from './game/ai';
+import { planAITurn, runAITurn, type AITurnPlan } from './game/ai';
 import { EDITIONS } from './game/editions';
 import {
   createNewGame,
@@ -46,7 +46,6 @@ import {
   getActivePlayer,
   getBestClothingTier,
   getGoalProgress,
-  getShortestRingPath,
   getSmartAlerts,
   isRentOfficeOpen,
   leaveLocation,
@@ -54,6 +53,7 @@ import {
   type ActionResult,
   type NewPlayerInput,
 } from './game/engine';
+import { buildWalkWaypoints, sampleWalkPolyline, SIDEWALK_COORDS } from './game/townPath';
 import type { EditionId, GameState, LocationId } from './game/types';
 
 export function App() {
@@ -72,13 +72,19 @@ export function App() {
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [activeRoom, setActiveRoom] = useState<OnlineRoomRecord | null>(null);
   const [interiorSpeech, setInteriorSpeech] = useState('');
-  const [statusMessage, setStatusMessage] = useState('Welcome to the Fast Lane! Tap any building to begin.');
+  const [statusMessage, setStatusMessage] = useState('Welcome to the Fast Lane! Click any storefront to begin.');
   const [drawerTab, setDrawerTab] = useState<'goals' | 'inventory' | 'log' | null>(null);
   const [saveBadge, setSaveBadge] = useState<string | null>(null);
-  const [walkingLoc, setWalkingLoc] = useState<LocationId | null>(null);
+  const [actorMotion, setActorMotion] = useState<LiveActorMotion | null>(null);
+  const [aiSpeed, setAiSpeed] = useState<1 | 2>(1);
+  const [activeAIPlan, setActiveAIPlan] = useState<AITurnPlan | null>(null);
 
   const recordedWinRef = useRef<Set<string>>(new Set());
-  const walkTimerRef = useRef<number | null>(null);
+  const animRafRef = useRef<number | null>(null);
+  const animTimerRef = useRef<number | null>(null);
+  const animRunIdRef = useRef(0);
+  const aiSpeedRef = useRef<1 | 2>(1);
+  const spokenModalIdRef = useRef<string | null>(null);
 
   // 1. Auth & Private Allowlist Gate
   useEffect(() => {
@@ -192,22 +198,230 @@ export function App() {
     }
   };
 
-  const commitState = (next: GameState, msg?: string) => {
-    let finalState = next;
-    // Automatically run AI rival turn(s) when turn lands on AI!
-    let guard = 0;
-    while (
-      getActivePlayer(finalState).isAI &&
-      finalState.pendingModals.every((m) => m.kind !== 'victory') &&
-      guard < 4
-    ) {
-      finalState = runAITurn(finalState);
-      guard += 1;
+  const cancelAnimations = () => {
+    animRunIdRef.current += 1;
+    if (animRafRef.current !== null) {
+      window.cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = null;
+    }
+    if (animTimerRef.current !== null) {
+      window.clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    setActorMotion(null);
+    setActiveAIPlan(null);
+  };
+
+  // Cleanup active animations on unmount
+  useEffect(() => {
+    return () => {
+      if (animRafRef.current !== null) window.cancelAnimationFrame(animRafRef.current);
+      if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
+  // Trigger studio voice clips & rich SFX whenever iconic event modals pop!
+  useEffect(() => {
+    const modal = gameState?.pendingModals[0];
+    if (!modal || spokenModalIdRef.current === modal.id) return;
+    spokenModalIdRef.current = modal.id;
+    if (modal.kind === 'wild_willy') {
+      soundEngine.playSfx('willy');
+      soundEngine.speak('Wild Willy', 'willy');
+    } else if (modal.kind === 'barrel') {
+      soundEngine.playSfx('barrel');
+      soundEngine.speak('barrel', 'narrator');
+    } else if (modal.kind === 'victory') {
+      soundEngine.playSfx('victory');
+      soundEngine.speak('Congratulations! You won!', 'narrator');
+    } else if (modal.kind === 'weekend') {
+      soundEngine.playSfx('weekend');
+      soundEngine.speak('Oh, what a weekend!', 'narrator');
+    } else if (modal.kind === 'diploma') {
+      soundEngine.playSfx('graduate');
+      soundEngine.speak('Congratulations on earning your diploma!', 'professor');
+    }
+  }, [gameState?.pendingModals]);
+
+  /**
+   * Smoothly animates any player's full-body sprite along the continuous cobblestone sidewalk
+   * from `fromLoc` to `toLoc` using requestAnimationFrame + rhythmic shoe footsteps!
+   */
+  const animateSidewalkWalk = (
+    runId: number,
+    playerId: string,
+    fromLoc: LocationId,
+    toLoc: LocationId,
+    speedMult: number,
+    onDone: () => void
+  ) => {
+    const waypoints = buildWalkWaypoints(fromLoc, toLoc);
+    if (waypoints.length <= 1) {
+      const pt = SIDEWALK_COORDS[toLoc];
+      setActorMotion({
+        playerId,
+        x: pt.x,
+        y: pt.y,
+        facingLeft: false,
+        isWalking: false,
+        activeLocation: toLoc,
+      });
+      onDone();
+      return;
     }
 
-    setGameState(finalState);
+    const hops = waypoints.length - 1;
+    const durationMs = Math.max(280, Math.round((hops * 230) / speedMult));
+    const startTs = performance.now();
+    let lastFootstepTs = startTs - 120;
+    const stepInterval = Math.round(170 / speedMult);
+
+    const frame = (now: number) => {
+      if (animRunIdRef.current !== runId) return;
+      const elapsed = now - startTs;
+      const t = Math.min(1, elapsed / durationMs);
+      const sample = sampleWalkPolyline(waypoints, t);
+
+      if (now - lastFootstepTs >= stepInterval && t < 0.96) {
+        soundEngine.playSfx('footstep');
+        lastFootstepTs = now;
+      }
+
+      setActorMotion({
+        playerId,
+        x: sample.x,
+        y: sample.y,
+        facingLeft: sample.facingLeft,
+        isWalking: t < 1,
+        activeLocation: sample.locId,
+      });
+
+      if (t < 1) {
+        animRafRef.current = window.requestAnimationFrame(frame);
+      } else {
+        animRafRef.current = null;
+        onDone();
+      }
+    };
+
+    animRafRef.current = window.requestAnimationFrame(frame);
+  };
+
+  /**
+   * Choreographs Jones's turn LIVE on the town diorama so you actually watch him
+   * stride around the sidewalk loop, visit buildings, tick the clock, and pop speech bubbles!
+   */
+  const playLiveAITurn = (startState: GameState) => {
+    const plan = planAITurn(startState, false);
+    if (plan.steps.length === 0) {
+      setGameState(plan.finalState);
+      persistState(plan.finalState).catch(() => {});
+      return;
+    }
+
+    cancelAnimations();
+    const runId = animRunIdRef.current;
+    setActiveAIPlan(plan);
+    setGameState(startState);
+    setStatusMessage(`${plan.aiPlayerName} is hitting the town…`);
+
+    let stepIndex = 0;
+
+    const finishPlan = (skipped = false) => {
+      if (animRunIdRef.current !== runId && !skipped) return;
+      if (animRafRef.current !== null) window.cancelAnimationFrame(animRafRef.current);
+      if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
+      animRafRef.current = null;
+      animTimerRef.current = null;
+      setActorMotion(null);
+      setActiveAIPlan(null);
+
+      let resolved = plan.finalState;
+      // If another AI follows immediately (multi-AI edge case), finish synchronously
+      let guard = 0;
+      while (
+        getActivePlayer(resolved).isAI &&
+        resolved.pendingModals.length === 0 &&
+        !resolved.gameEnded &&
+        guard < 3
+      ) {
+        resolved = runAITurn(resolved);
+        guard += 1;
+      }
+
+      setGameState(resolved);
+      const summary =
+        plan.actions.length > 0
+          ? `${plan.aiPlayerName}: ${plan.actions.join(' • ')}`
+          : `${plan.aiPlayerName} wrapped up Week ${startState.week}.`;
+      setStatusMessage(summary);
+      persistState(resolved).catch(() => {});
+    };
+
+    const runStep = () => {
+      if (animRunIdRef.current !== runId) return;
+      if (stepIndex >= plan.steps.length) {
+        finishPlan(false);
+        return;
+      }
+      const step = plan.steps[stepIndex];
+      const speed = aiSpeedRef.current;
+      const edCur = EDITIONS[startState.edition];
+      setStatusMessage(`${plan.aiPlayerName} walking to ${edCur.locations[step.locationId].shortName}…`);
+
+      animateSidewalkWalk(runId, plan.aiPlayerId, step.fromLocation, step.locationId, speed, () => {
+        if (animRunIdRef.current !== runId) return;
+        const pt = SIDEWALK_COORDS[step.locationId];
+        setGameState(step.stateAfter);
+        setStatusMessage(`${plan.aiPlayerName}: ${step.bubbleText}`);
+        if (step.sfx) soundEngine.playSfx(step.sfx);
+        setActorMotion({
+          playerId: plan.aiPlayerId,
+          x: pt.x,
+          y: pt.y,
+          facingLeft: step.locationId === 'factory' || step.locationId === 'bank' || step.locationId === 'blacks_market',
+          isWalking: false,
+          activeLocation: step.locationId,
+          bubbleText: step.bubbleText,
+        });
+
+        stepIndex += 1;
+        const pauseMs = Math.round(980 / aiSpeedRef.current);
+        animTimerRef.current = window.setTimeout(runStep, pauseMs);
+      });
+    };
+
+    animTimerRef.current = window.setTimeout(runStep, 260);
+  };
+
+  const skipLiveAITurn = () => {
+    if (!activeAIPlan) return;
+    const plan = activeAIPlan;
+    cancelAnimations();
+    setGameState(plan.finalState);
+    const summary =
+      plan.actions.length > 0
+        ? `${plan.aiPlayerName}: ${plan.actions.join(' • ')}`
+        : `${plan.aiPlayerName} finished their turn.`;
+    setStatusMessage(summary);
+    persistState(plan.finalState).catch(() => {});
+  };
+
+  const commitState = (next: GameState, msg?: string) => {
+    setGameState(next);
     if (msg) setStatusMessage(msg);
-    persistState(finalState).catch(() => {});
+
+    // If turn landed on an AI rival and no blocking modal is open, animate Jones LIVE around town!
+    if (
+      getActivePlayer(next).isAI &&
+      next.pendingModals.length === 0 &&
+      !next.gameEnded
+    ) {
+      playLiveAITurn(next);
+      return;
+    }
+
+    persistState(next).catch(() => {});
   };
 
   if (authState !== 'allowed' || !user) {
@@ -347,6 +561,7 @@ export function App() {
         allowedMembers={allowedMembers}
         onStartLocalGame={(fresh) => {
           soundEngine.unlock();
+          soundEngine.startMusic(fresh.edition);
           soundEngine.playSfx('weekend');
           setActiveRoomId(null);
           setEdition(fresh.edition);
@@ -377,7 +592,7 @@ export function App() {
   const wearingBarrel = getBestClothingTier(activePlayer) === 'none';
 
   const handleSelectLocation = (locId: LocationId) => {
-    if (!isMyTurn || walkingLoc) return;
+    if (!isMyTurn || actorMotion || activeAIPlan) return;
     soundEngine.unlock();
 
     // Quick-reject closed rent office or wrong apartment without wasting walk animation
@@ -393,7 +608,7 @@ export function App() {
     }
 
     const commitArrival = () => {
-      setWalkingLoc(null);
+      setActorMotion(null);
       const res = moveAndEnterLocation(gameState, locId);
       if (res.sfx) soundEngine.playSfx(res.sfx);
       if (res.ok) {
@@ -407,24 +622,17 @@ export function App() {
       }
     };
 
-    const path = getShortestRingPath(activePlayer.location, locId);
-    if (path.length <= 1 || activePlayer.location === locId) {
+    if (activePlayer.location === locId) {
       commitArrival();
       return;
     }
 
-    let stepIdx = 0;
-    const stepNext = () => {
-      setWalkingLoc(path[stepIdx]);
-      soundEngine.playSfx('footstep');
-      stepIdx += 1;
-      if (stepIdx >= path.length) {
-        walkTimerRef.current = window.setTimeout(commitArrival, 120);
-      } else {
-        walkTimerRef.current = window.setTimeout(stepNext, 110);
-      }
-    };
-    stepNext();
+    const runId = ++animRunIdRef.current;
+    setStatusMessage(`Walking to ${ed.locations[locId].shortName}…`);
+    animateSidewalkWalk(runId, activePlayer.id, activePlayer.location, locId, 1.35, () => {
+      if (animRunIdRef.current !== runId) return;
+      animTimerRef.current = window.setTimeout(commitArrival, 80);
+    });
   };
 
   const handleBuildingAction = (res: ActionResult) => {
@@ -439,20 +647,42 @@ export function App() {
   };
 
   const handleEndTurn = () => {
-    if (!isMyTurn) return;
+    if (!isMyTurn || actorMotion || activeAIPlan) return;
+    soundEngine.unlock();
     soundEngine.stopVoice();
     const res = endPlayerTurn(gameState);
-    soundEngine.playSfx('weekend');
+    if (res.state.pendingModals.length === 0) {
+      soundEngine.playSfx('weekend');
+    }
     commitState(res.state, res.message);
   };
 
   const handleDismissModal = () => {
+    soundEngine.stopVoice();
     const next = dismissTopModal(gameState);
     setGameState(next);
+    if (
+      getActivePlayer(next).isAI &&
+      next.pendingModals.length === 0 &&
+      !next.gameEnded
+    ) {
+      playLiveAITurn(next);
+      return;
+    }
     if (activeRoomId && isMyTurn && !next.gameEnded && activeRoom?.status === 'playing') {
       syncOnlineRoomGameState(activeRoomId, next).catch(() => {});
     }
   };
+
+  const interiorElement =
+    activePlayer.insideLocation && isMyTurn && !topModal && !activeAIPlan ? (
+      <BuildingInteriorModal
+        state={gameState}
+        initialSpeech={interiorSpeech || ed.locations[activePlayer.location].greetings[0]}
+        onAction={handleBuildingAction}
+        onLeave={handleLeaveBuilding}
+      />
+    ) : null;
 
   return (
     <div className="game-shell">
@@ -465,8 +695,7 @@ export function App() {
               className="btn btn-outline btn-sm"
               onClick={() => {
                 soundEngine.stopVoice();
-                if (walkTimerRef.current) window.clearTimeout(walkTimerRef.current);
-                setWalkingLoc(null);
+                cancelAnimations();
                 setGameState(null);
                 setActiveRoomId(null);
               }}
@@ -534,9 +763,24 @@ export function App() {
       <main className="game-main">
         <GameBoard
           state={gameState}
-          canAct={isMyTurn && !activePlayer.insideLocation && !topModal && !walkingLoc}
-          walkingLoc={walkingLoc}
+          canAct={isMyTurn && !activePlayer.insideLocation && !topModal && !actorMotion && !activeAIPlan}
+          actorMotion={actorMotion}
+          aiPlayback={
+            activeAIPlan
+              ? {
+                  aiName: activeAIPlan.aiPlayerName,
+                  speed: aiSpeed,
+                  onToggleSpeed: () => {
+                    const nextSpd: 1 | 2 = aiSpeed === 1 ? 2 : 1;
+                    aiSpeedRef.current = nextSpd;
+                    setAiSpeed(nextSpd);
+                  },
+                  onSkip: skipLiveAITurn,
+                }
+              : null
+          }
           statusMessage={statusMessage}
+          interiorOverlay={interiorElement}
           onSelectLocation={handleSelectLocation}
           onEndTurn={handleEndTurn}
           onOpenGoals={() => setDrawerTab('goals')}
@@ -658,6 +902,41 @@ export function App() {
             )}
           </div>
         </aside>
+
+        {/* Compact Mobile-Only Goals & Checklist Strip below Town Diorama */}
+        <section className="mobile-summary-strip">
+          <div className="side-card" style={{ padding: '10px 12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
+              <strong className="display" style={{ fontSize: '0.94rem' }}>
+                {activePlayer.name}&apos;s Goals
+              </strong>
+              <span className="pill pill-teal mono">{progress.overallPct}% overall</span>
+            </div>
+            <div className="mobile-goals-2x2">
+              {[
+                { label: 'Wealth', val: progress.values.wealth, goal: activePlayer.goals.wealth, pct: progress.percents.wealth, color: '#0f6b64' },
+                { label: 'Happiness', val: progress.values.happiness, goal: activePlayer.goals.happiness, pct: progress.percents.happiness, color: '#c2410c' },
+                { label: 'Education', val: progress.values.education, goal: activePlayer.goals.education, pct: progress.percents.education, color: '#1d4ed8' },
+                { label: 'Career', val: progress.values.career, goal: activePlayer.goals.career, pct: progress.percents.career, color: '#b4690e' },
+              ].map((g) => (
+                <div key={g.label}>
+                  <div className="goal-row-head" style={{ fontSize: '0.72rem' }}>
+                    <span>{g.label}</span>
+                    <span className="mono">{g.val}/{g.goal}</span>
+                  </div>
+                  <div className="goal-track" style={{ height: 6 }}>
+                    <div className="goal-fill" style={{ width: `${g.pct}%`, background: g.color }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            {alerts.length > 0 && (
+              <div style={{ marginTop: 8, paddingTop: 7, borderTop: '1px solid var(--border)', fontSize: '0.74rem', color: '#92400e', fontWeight: 700 }}>
+                ⚠ {alerts[0]}
+              </div>
+            )}
+          </div>
+        </section>
       </main>
 
       {/* Mobile Persistent Bottom Dock */}
@@ -680,22 +959,13 @@ export function App() {
         )}
       </nav>
 
-      {/* Active Building Interior Modal */}
-      {activePlayer.insideLocation && isMyTurn && !topModal && (
-        <BuildingInteriorModal
-          state={gameState}
-          initialSpeech={interiorSpeech || ed.locations[activePlayer.location].greetings[0]}
-          onAction={handleBuildingAction}
-          onLeave={handleLeaveBuilding}
-        />
-      )}
-
       {/* Turn Event / Weekend / Wild Willy / Newspaper / Victory Modal */}
       {topModal && (
         <EventModal
           modal={topModal}
           onDismiss={handleDismissModal}
           onReturnToMenu={() => {
+            cancelAnimations();
             setGameState(null);
             setActiveRoomId(null);
           }}
