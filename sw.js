@@ -1,4 +1,4 @@
-const CACHE_NAME = "santi-world-v1";
+const CACHE_NAME = "santi-world-v2";
 
 const CORE = [
   "./",
@@ -30,16 +30,30 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || e.request.headers.has("range")) return;
-  e.respondWith(
-    caches.match(e.request).then((hit) => {
-      if (hit) return hit;
-      return fetch(e.request).then((res) => {
+  const url = e.request.url;
+  const isStaticMedia = /\.(mp3|woff2|webp|png|jpg)(\?|$)/i.test(url);
+
+  if (isStaticMedia) {
+    // Cache-first for heavy static media (audio, fonts, images)
+    e.respondWith(
+      caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
         if (res && res.status === 200 && res.type === "basic") {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
         }
         return res;
-      }).catch(() => hit);
-    })
-  );
+      }).catch(() => hit))
+    );
+  } else {
+    // Network-first for HTML/JS/CSS so updates appear immediately, falling back to cache offline!
+    e.respondWith(
+      fetch(e.request).then((res) => {
+        if (res && res.status === 200 && res.type === "basic") {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+        }
+        return res;
+      }).catch(() => caches.match(e.request))
+    );
+  }
 });

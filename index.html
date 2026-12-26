@@ -708,10 +708,29 @@
       let startAt = 0;
       const HOLD_MS = 1400;
 
-      function cancel() {
+      let hintEl = document.getElementById("holdToast");
+      if (!hintEl) {
+        hintEl = document.createElement("div");
+        hintEl.id = "holdToast";
+        hintEl.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(11,20,42,0.92);border:1px solid rgba(125,211,252,0.45);color:#e0f2fe;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;z-index:90;opacity:0;pointer-events:none;transition:opacity 0.2s;white-space:nowrap;";
+        document.body.appendChild(hintEl);
+      }
+      let toastT = null;
+      function showHoldHint() {
+        hintEl.textContent = "Удерживайте 1.5 сек • Hold 1.5s for Parents";
+        hintEl.style.opacity = "1";
+        clearTimeout(toastT);
+        toastT = setTimeout(() => { hintEl.style.opacity = "0"; }, 2200);
+      }
+      function cancel(ev) {
+        const heldMs = startAt ? (performance.now() - startAt) : 0;
         if (raf) cancelAnimationFrame(raf);
         raf = null;
+        startAt = 0;
         fill.style.width = "0%";
+        if (ev && ev.type === "pointerup" && heldMs > 10 && heldMs < HOLD_MS) {
+          showHoldHint();
+        }
       }
       function step(now) {
         const pct = Math.min(100, ((now - startAt) / HOLD_MS) * 100);
