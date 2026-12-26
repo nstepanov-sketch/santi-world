@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "AllowedEmail": {
+      "title": "Allowed Family Email",
+      "description": "Extra owner-approved Google account email permitted to access this private Fast Lane Deluxe instance.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Lowercase Google email address",
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Friendly family label or nickname",
+          "maxLength": 60
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "Admin UID who added this email",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 creation timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": ["email", "label", "addedBy", "createdAt"]
+    },
+    "SavedGame": {
+      "title": "Cloud Saved Game",
+      "description": "A solo or local pass-and-play Fast Lane game synced across phone and PC for an allowlisted player.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the save owner",
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Owner lowercase email",
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the saved match",
+          "maxLength": 80
+        },
+        "edition": {
+          "type": "string",
+          "description": "classic or modern",
+          "pattern": "^(classic|modern)$"
+        },
+        "mode": {
+          "type": "string",
+          "description": "solo or hotseat",
+          "pattern": "^(solo|hotseat)$"
+        },
+        "week": {
+          "type": "number",
+          "description": "Current game week number"
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short progress summary for the save slot card",
+          "maxLength": 180
+        },
+        "stateJson": {
+          "type": "string",
+          "description": "Serialized JSON snapshot of the full GameState",
+          "maxLength": 200000
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 last updated timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "ownerEmail", "title", "edition", "mode", "week", "summary", "stateJson", "updatedAt"]
+    },
+    "OnlineRoom": {
+      "title": "Private Online Multiplayer Room",
+      "description": "A real-time turn-by-turn Fast Lane match shared among allowlisted family members.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "Short join code like FAST-42",
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9-]{4,16}$"
+        },
+        "hostId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room host",
+          "maxLength": 128
+        },
+        "hostEmail": {
+          "type": "string",
+          "description": "Host lowercase email",
+          "maxLength": 160
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Host display name",
+          "maxLength": 60
+        },
+        "edition": {
+          "type": "string",
+          "description": "classic or modern",
+          "pattern": "^(classic|modern)$"
+        },
+        "status": {
+          "type": "string",
+          "description": "lobby, playing, or finished",
+          "pattern": "^(lobby|playing|finished)$"
+        },
+        "participantEmails": {
+          "type": "array",
+          "description": "Lowercase emails of joined human players"
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Firebase Auth UIDs of joined human players"
+        },
+        "turnOwnerEmail": {
+          "type": "string",
+          "description": "Lowercase email of player whose turn it is",
+          "maxLength": 160
+        },
+        "week": {
+          "type": "number",
+          "description": "Current week in the match"
+        },
+        "stateJson": {
+          "type": "string",
+          "description": "Serialized JSON snapshot of the room lobby or live GameState",
+          "maxLength": 200000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 creation timestamp",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 last updated timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostId",
+        "hostEmail",
+        "hostName",
+        "edition",
+        "status",
+        "participantEmails",
+        "participantUids",
+        "turnOwnerEmail",
+        "week",
+        "stateJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HallOfFameEntry": {
+      "title": "Family Hall of Fame Victory",
+      "description": "Recorded completed match victory for the private family leaderboard.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the player recording the win",
+          "maxLength": 128
+        },
+        "winnerName": {
+          "type": "string",
+          "description": "Winning player display name",
+          "maxLength": 60
+        },
+        "winnerEmail": {
+          "type": "string",
+          "description": "Winning player email or ai",
+          "maxLength": 160
+        },
+        "edition": {
+          "type": "string",
+          "description": "classic or modern",
+          "pattern": "^(classic|modern)$"
+        },
+        "mode": {
+          "type": "string",
+          "description": "solo, hotseat, or online",
+          "pattern": "^(solo|hotseat|online)$"
+        },
+        "weeks": {
+          "type": "number",
+          "description": "Number of weeks to achieve all four goals"
+        },
+        "goalTarget": {
+          "type": "number",
+          "description": "Average goal target set for the match"
+        },
+        "finalNetWorth": {
+          "type": "number",
+          "description": "Final liquid net worth in dollars"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "winnerName", "winnerEmail", "edition", "mode", "weeks", "goalTarget", "finalNetWorth", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/allowedEmails/{emailKey}": {
+      "schema": "AllowedEmail",
+      "description": "Owner-managed extra private allowlist emails"
+    },
+    "/savedGames/{saveId}": {
+      "schema": "SavedGame",
+      "description": "Per-player cloud-synced game saves across phone and PC"
+    },
+    "/rooms/{roomId}": {
+      "schema": "OnlineRoom",
+      "description": "Real-time online multiplayer game rooms restricted to allowlisted family members"
+    },
+    "/leaderboard/{entryId}": {
+      "schema": "HallOfFameEntry",
+      "description": "Private family Hall of Fame match records"
+    }
+  }
+}

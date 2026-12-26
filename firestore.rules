@@ -1,0 +1,154 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection /allowedEmails/{emailKey} (ID: lowercase email) -> fields: email: string (5..160, immutable), label: string (1..60), addedBy: string (1..128, immutable), createdAt: ISO-8601 UTC string (immutable)
+// - Collection /savedGames/{saveId} -> fields: ownerId: string (1..128, immutable), ownerEmail: string (5..160, immutable), title: string (1..80), edition: 'classic'|'modern' (immutable), mode: 'solo'|'hotseat' (immutable), week: int (1..9999), summary: string (0..180), stateJson: string (2..200000), updatedAt: ISO-8601 UTC string
+// - Collection /rooms/{roomId} -> server-owned via Firebase Admin SDK in server.js; fields: roomCode, hostId, hostEmail, hostName, edition, status ('lobby'|'playing'|'finished'), participantEmails, participantUids, turnOwnerEmail, week (int), stateJson, createdAt, updatedAt
+// - Collection /leaderboard/{entryId} -> server-owned via Firebase Admin SDK in server.js; fields: ownerId, winnerName, winnerEmail, edition, mode, weeks (int), goalTarget (int), finalNetWorth (number), createdAt
+//
+// Access Matrix (Private Family Allowlist — Single Verified Admin: nstepanov@gmail.com, Pre-approved Sister: sirenka@gmail.com, plus owner-managed /allowedEmails):
+// - /allowedEmails/{emailKey}: get -> admin OR own verified email; list/create/update/delete -> admin only (email/addedBy/createdAt immutable)
+// - /savedGames/{saveId}: get/list/create/update/delete -> allowlisted owner (ownerId == request.auth.uid) only; strict schema & size bounds
+// - /rooms/{roomId}: get/list -> allowlisted player who is admin, or room is in 'lobby', or caller UID is in participantUids; create/update/delete -> denied for clients (server-adjudicated via Firebase Admin SDK)
+// - /leaderboard/{entryId}: get/list -> allowlisted family players only; create/update/delete -> denied for clients (server-adjudicated via Firebase Admin SDK)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 160
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function hasVerifiedEmail() {
+      return isAuthenticated()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.get('email_verified', false) == true
+        && isValidEmail(request.auth.token.email.lower());
+    }
+
+    function isAdmin() {
+      return hasVerifiedEmail()
+        && request.auth.token.email.lower() == 'nstepanov@gmail.com';
+    }
+
+    function isAllowedPlayer() {
+      return isAdmin()
+        || (
+          hasVerifiedEmail()
+          && (
+            request.auth.token.email.lower() == 'sirenka@gmail.com'
+            || exists(/databases/$(database)/documents/allowedEmails/$(request.auth.token.email.lower()))
+          )
+        );
+    }
+
+    function isValidIsoTimestamp(ts) {
+      return ts is string
+        && ts.size() >= 20
+        && ts.size() <= 30
+        && ts.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,3})?Z$");
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidAllowedEmail(data) {
+      return data.keys().hasAll(['email', 'label', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'label', 'addedBy', 'createdAt'])
+        && isValidEmail(data.email)
+        && data.email == data.email.lower()
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && isValidIsoTimestamp(data.createdAt);
+    }
+
+    function isValidSavedGame(data) {
+      return data.keys().hasAll(['ownerId', 'ownerEmail', 'title', 'edition', 'mode', 'week', 'summary', 'stateJson', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerEmail', 'title', 'edition', 'mode', 'week', 'summary', 'stateJson', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && isValidEmail(data.ownerEmail)
+        && data.ownerEmail == data.ownerEmail.lower()
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.edition in ['classic', 'modern']
+        && data.mode in ['solo', 'hotseat']
+        && data.week is int && data.week >= 1 && data.week <= 9999
+        && data.summary is string && data.summary.size() <= 180
+        && data.stateJson is string && data.stateJson.size() >= 2 && data.stateJson.size() <= 200000
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    match /allowedEmails/{emailKey} {
+      allow get: if isAdmin()
+        || (hasVerifiedEmail() && request.auth.token.email.lower() == emailKey);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidEmail(emailKey)
+        && emailKey == emailKey.lower()
+        && request.resource.data.email == emailKey
+        && request.resource.data.addedBy == request.auth.uid
+        && isValidAllowedEmail(request.resource.data);
+      allow update: if isAdmin()
+        && request.resource.data.email == emailKey
+        && areImmutableFieldsUnchanged(['email', 'addedBy', 'createdAt'])
+        && isValidAllowedEmail(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /savedGames/{saveId} {
+      allow get: if isAllowedPlayer()
+        && resource != null
+        && resource.data.get('ownerId', '') == request.auth.uid;
+      allow list: if isAllowedPlayer()
+        && resource.data.ownerId == request.auth.uid;
+      allow create: if isAllowedPlayer()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerEmail == request.auth.token.email.lower()
+        && isValidSavedGame(request.resource.data);
+      allow update: if isAllowedPlayer()
+        && resource != null
+        && resource.data.get('ownerId', '') == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'ownerEmail', 'edition', 'mode'])
+        && isValidSavedGame(request.resource.data);
+      allow delete: if isAllowedPlayer()
+        && resource != null
+        && resource.data.get('ownerId', '') == request.auth.uid;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isAllowedPlayer()
+        && (
+          resource == null
+          || isAdmin()
+          || resource.data.get('status', '') == 'lobby'
+          || (
+            resource.data.get('participantUids', []) is list
+            && request.auth.uid in resource.data.get('participantUids', [])
+          )
+        );
+      allow list: if isAllowedPlayer()
+        && (
+          isAdmin()
+          || resource.data.status == 'lobby'
+          || request.auth.uid in resource.data.participantUids
+        );
+      allow write: if false;
+    }
+
+    match /leaderboard/{entryId} {
+      allow get, list: if isAllowedPlayer();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
