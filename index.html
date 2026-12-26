@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Мир Санти" />
+  <meta name="theme-color" content="#071024" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
+  <title>Мир Санти — Игровая</title>
+  <link rel="stylesheet" href="./shared/fonts/fonts.css" />
+  <link rel="stylesheet" href="./shared/theme.css" />
+  <style>
+    body {
+      background: #071024;
+      overflow-x: hidden;
+    }
+    .hub-bg {
+      position: fixed;
+      inset: 0;
+      background: url("./shared/hub_bg.webp") center/cover no-repeat;
+      z-index: 0;
+    }
+    .hub-scrim {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 50% 25%, rgba(7, 16, 36, 0.25), rgba(7, 16, 36, 0.86) 85%),
+        linear-gradient(180deg, rgba(7, 16, 36, 0.56) 0%, rgba(7, 16, 36, 0.3) 35%, rgba(7, 16, 36, 0.9) 100%);
+      z-index: 1;
+    }
+    .hub-shell {
+      position: relative;
+      z-index: 2;
+      max-width: 1120px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding:
+        max(14px, env(safe-area-inset-top, 14px))
+        max(16px, env(safe-area-inset-right, 16px))
+        max(24px, env(safe-area-inset-bottom, 24px))
+        max(16px, env(safe-area-inset-left, 16px));
+    }
+
+    .hub-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.45);
+      display: grid;
+      place-items: center;
+    }
+    .brand-icon svg { width: 26px; height: 26px; }
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(22px, 3vw, 30px);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+    }
+    .brand-tag {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #bae6fd;
+      margin-top: 2px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .parent-btn {
+      position: relative;
+      overflow: hidden;
+    }
+    .hold-fill {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 0%;
+      background: rgba(56, 189, 248, 0.45);
+      pointer-events: none;
+      transition: width 0.05s linear;
+    }
+    .parent-btn > *:not(.hold-fill) { position: relative; z-index: 1; }
+
+    /* Hero Welcome Banner */
+    .welcome-strip {
+      background: rgba(11, 20, 42, 0.64);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(22px) saturate(170%);
+      -webkit-backdrop-filter: blur(22px) saturate(170%);
+      border-radius: 24px;
+      padding: 16px 20px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 16px 40px rgba(4, 9, 24, 0.4);
+    }
+    .welcome-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .voice-orb {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 2px solid rgba(254, 240, 138, 0.7);
+      background: linear-gradient(145deg, #fbbf24, #f97316);
+      color: #451a03;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 0 24px rgba(251, 191, 36, 0.5);
+      transition: transform 0.14s;
+    }
+    .voice-orb:active { transform: scale(0.92); }
+    .voice-orb svg { width: 24px; height: 24px; }
+    .welcome-title {
+      font-family: var(--font-display);
+      font-size: clamp(18px, 2.2vw, 22px);
+      font-weight: 700;
+    }
+    .welcome-sub {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+    .level-pill-badge {
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(125, 211, 252, 0.36);
+      color: #e0f2fe;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* 2x2 Arcade Game Cards Grid */
+    .games-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      flex: 1;
+    }
+    @media (min-width: 680px) {
+      .games-grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    }
+
+    .game-card {
+      position: relative;
+      border-radius: 28px;
+      padding: 20px 22px 22px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 224px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 20px 44px rgba(4, 9, 24, 0.52);
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s, box-shadow 0.18s;
+      cursor: pointer;
+    }
+    .game-card:hover { transform: translateY(-4px); border-color: rgba(255, 255, 255, 0.5); }
+    .game-card:active { transform: scale(0.97); }
+
+    .card-kart { background: linear-gradient(145deg, #dc2626 0%, #f97316 52%, #7c2d12 100%); }
+    .card-nb { background: linear-gradient(145deg, #2563eb 0%, #06b6d4 52%, #0f766e 100%); }
+    .card-draw { background: linear-gradient(145deg, #9333ea 0%, #ec4899 54%, #701a75 100%); }
+    .card-grav { background: linear-gradient(145deg, #1d4ed8 0%, #0284c7 52%, #0f172a 100%); }
+
+    .card-glow {
+      position: absolute;
+      right: -24px;
+      top: -24px;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.32), transparent 70%);
+      pointer-events: none;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+    }
+    .card-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(7, 16, 36, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(8px);
+    }
+    .card-art {
+      width: 96px;
+      height: 96px;
+      filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.35));
+      flex-shrink: 0;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .game-card:hover .card-art { transform: scale(1.09) rotate(-4deg); }
+
+    .card-body {
+      position: relative;
+      z-index: 1;
+      margin-top: 6px;
+    }
+    .card-title {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 2.4vw, 27px);
+      font-weight: 700;
+      line-height: 1.1;
+      margin: 0 0 6px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+    .card-desc {
+      font-size: 14px;
+      line-height: 1.4;
+      color: rgba(255, 255, 255, 0.9);
+      margin: 0 0 14px;
+    }
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .play-cta {
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.95);
+      color: #0f172a;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    }
+    .card-stat {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(7, 16, 36, 0.34);
+      padding: 6px 11px;
+      border-radius: 999px;
+    }
+
+    /* Russian Letter Passport Grid */
+    .passport-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 560px) { .passport-grid { grid-template-columns: repeat(4, 1fr); } }
+    .letter-tile {
+      border-radius: 20px;
+      padding: 12px 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.14s, border-color 0.16s, background 0.16s;
+    }
+    .letter-tile:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.4); }
+    .letter-tile:active { transform: scale(0.95); }
+    .letter-tile.mastered {
+      border-color: rgba(251, 191, 36, 0.65);
+      background: linear-gradient(160deg, rgba(251, 191, 36, 0.16), rgba(56, 189, 248, 0.12));
+    }
+    .lt-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .lt-char {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .lt-art { width: 42px; height: 42px; }
+    .lt-word { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; color: #f8fafc; }
+    .lt-helper { font-size: 11.5px; color: #94a3b8; }
+    .lt-stars { display: flex; gap: 3px; font-size: 12px; color: rgba(255, 255, 255, 0.22); }
+    .lt-stars .lit { color: #fbbf24; }
+
+    /* Parent Settings Group */
+    .p-group {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 15px;
+      margin-bottom: 14px;
+    }
+    .p-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      margin-bottom: 9px;
+    }
+    .p-note {
+      font-size: 12.5px;
+      color: #94a3b8;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    .p-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .p-stat {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+    }
+    .p-stat span { display: block; font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+    .p-stat strong { font-size: 20px; color: #fff; }
+
+    @media (max-width: 560px) {
+      .welcome-strip { flex-direction: column; align-items: flex-start; }
+      .glass-pill .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hub-bg"></div>
+  <div class="hub-scrim"></div>
+
+  <div class="hub-shell">
+    <!-- Top Floating iOS Bar -->
+    <header class="hub-top">
+      <div class="brand" onclick="playWelcome()">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l3.1 6.3L22 9.3l-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1L12 2Z" fill="#fef08a"/></svg>
+        </div>
+        <div>
+          <h1>Мир Санти</h1>
+          <div class="brand-tag">Игры и русский язык • 3D и Аркада</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="glass-pill star-pill" onclick="openPassport()">
+          <svg class="ic-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span id="starCount" class="mono">10</span>
+        </button>
+
+        <button class="glass-pill primary-sky" onclick="openPassport()">
+          <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span class="hide-sm">Буквы</span>
+        </button>
+
+        <button id="parentHoldBtn" class="glass-pill parent-btn" title="Удерживайте 2 секунды / Hold 2s for Parents">
+          <span id="parentHoldFill" class="hold-fill"></span>
+          <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span class="hide-sm">Родителям</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Warm Interactive Russian Welcome Strip -->
+    <section class="welcome-strip">
+      <div class="welcome-left">
+        <button class="voice-orb" onclick="playWelcome()" aria-label="Слушать приветствие">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <div>
+          <div class="welcome-title">Привет, Санти! Во что поиграем?</div>
+          <div class="welcome-sub" id="welcomeSub">Учи русские буквы и открывай супер-машинки, стикеры и кубки!</div>
+        </div>
+      </div>
+      <div id="readingLevelBadge" class="level-pill-badge">Уровень 1 • Буквы</div>
+    </section>
+
+    <!-- 4 Big Apple Arcade Game Cards -->
+    <main class="games-grid">
+      <!-- 1. Santi Kart -->
+      <a class="game-card card-kart" href="./games/kart/index.html">
+        <div class="card-glow"></div>
+        <div class="card-top">
+          <span class="card-chip">Гонки • Турбо</span>
+          <div class="card-art" id="artKart"></div>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Гонки Санти</h2>
+          <p class="card-desc">Мчись по 3 кубкам и проезжай через ворота с правильной русской буквой для супер-турбо!</p>
+          <div class="card-foot">
+            <span class="play-cta">▶ Поехали!</span>
+            <span id="statKart" class="card-stat mono">1 / 4 картов</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 2. Numberblocks Builder & Rescue -->
+      <a class="game-card card-nb" href="./games/numberblocks/index.html">
+        <div class="card-glow"></div>
+        <div class="card-top">
+          <span class="card-chip">Цифры • Блоки</span>
+          <div class="card-art">
+            <svg viewBox="0 0 96 96" fill="none">
+              <rect x="8" y="64" width="22" height="22" rx="6" fill="#ef4444" stroke="#fff" stroke-width="2"/>
+              <circle cx="19" cy="73" r="2.5" fill="#fff"/><circle cx="19" cy="73" r="1.2" fill="#0f172a"/>
+              <rect x="35" y="42" width="22" height="22" rx="6" fill="#f97316" stroke="#fff" stroke-width="2"/>
+              <rect x="35" y="64" width="22" height="22" rx="6" fill="#f97316" stroke="#fff" stroke-width="2"/>
+              <circle cx="42" cy="52" r="2.3" fill="#fff"/><circle cx="50" cy="52" r="2.3" fill="#fff"/>
+              <circle cx="42" cy="52" r="1.1" fill="#0f172a"/><circle cx="50" cy="52" r="1.1" fill="#0f172a"/>
+              <rect x="62" y="20" width="22" height="22" rx="6" fill="#facc15" stroke="#fff" stroke-width="2"/>
+              <rect x="62" y="42" width="22" height="22" rx="6" fill="#facc15" stroke="#fff" stroke-width="2"/>
+              <rect x="62" y="64" width="22" height="22" rx="6" fill="#facc15" stroke="#fff" stroke-width="2"/>
+              <circle cx="69" cy="30" r="2.3" fill="#fff"/><circle cx="77" cy="30" r="2.3" fill="#fff"/>
+              <circle cx="69" cy="30" r="1.1" fill="#0f172a"/><circle cx="77" cy="30" r="1.1" fill="#0f172a"/>
+              <path d="M69 36c2 2 6 2 8 0" stroke="#713f12" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Блоки-Цифры</h2>
+          <p class="card-desc">Соединяй и разделяй живые блоки 1–20, строй мосты и слушай числа на русском!</p>
+          <div class="card-foot">
+            <span class="play-cta">▶ Строить!</span>
+            <span id="statNb" class="card-stat mono">0 миссий</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 3. Magic Drawing & Letter Studio -->
+      <a class="game-card card-draw" href="./games/drawing/index.html">
+        <div class="card-glow"></div>
+        <div class="card-top">
+          <span class="card-chip">Рисование • Стикеры</span>
+          <div class="card-art" id="artDraw"></div>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Волшебная Рисовалка</h2>
+          <p class="card-desc">Рисуй радугой и неоном, обводи русские буквы и открывай стикеры ракет, динозавров и машин!</p>
+          <div class="card-foot">
+            <span class="play-cta">▶ Рисовать!</span>
+            <span id="statDraw" class="card-stat mono">3 / 16 стикеров</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 4. Gravity Blocks 3D -->
+      <a class="game-card card-grav" href="https://nstepanov-sketch.github.io/gravity-blocks-3d/">
+        <div class="card-glow"></div>
+        <div class="card-top">
+          <span class="card-chip">3D Головоломка</span>
+          <div class="card-art">
+            <svg viewBox="0 0 96 96" fill="none">
+              <rect x="14" y="48" width="30" height="30" rx="8" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2.5"/>
+              <rect x="48" y="48" width="30" height="30" rx="8" fill="#22c55e" stroke="#dcfce7" stroke-width="2.5"/>
+              <rect x="48" y="14" width="30" height="30" rx="8" fill="#6366f1" stroke="#e0e7ff" stroke-width="2.5"/>
+              <path d="M63 20l8 9-8 9-8-9 8-9Z" fill="#fef08a"/>
+            </svg>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Гравитация Блоков 3D</h2>
+          <p class="card-desc">Любимые 10×10 блоки: 12 миров в 3 кубках, 8 стилей материалов и заряд гравитации!</p>
+          <div class="card-foot">
+            <span class="play-cta">▶ Играть!</span>
+            <span class="card-stat mono">12 миров • 8 стилей</span>
+          </div>
+        </div>
+      </a>
+    </main>
+  </div>
+
+  <!-- Russian Alphabet & Word Passport Modal -->
+  <div id="passportModal" class="modal-backdrop" onclick="if(event.target===this) closeModals()">
+    <div class="modal-sheet wide">
+      <div class="sheet-head">
+        <div>
+          <h2>Книга Букв Санти</h2>
+          <div class="sheet-sub">Нажми на любую букву, чтобы услышать звук и слово!</div>
+        </div>
+        <button class="close-circle" onclick="closeModals()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="passportGrid" class="passport-grid"></div>
+    </div>
+  </div>
+
+  <!-- Hold-to-Open Parent Settings Modal (Russian + English labels for Parents) -->
+  <div id="parentModal" class="modal-backdrop" onclick="if(event.target===this) closeModals()">
+    <div class="modal-sheet">
+      <div class="sheet-head">
+        <div>
+          <h2>Для родителей • Parent Settings</h2>
+          <div class="sheet-sub">Adjust Santi's Russian reading stage & audio preferences</div>
+        </div>
+        <button class="close-circle" onclick="closeModals()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-stats">
+        <div class="p-stat"><span>Звёзды / Stars</span><strong id="pStars" class="mono">0</strong></div>
+        <div class="p-stat"><span>Буквы / Letters</span><strong id="pLetters" class="mono">0/16</strong></div>
+        <div class="p-stat"><span>Стикеры / Stamps</span><strong id="pStamps" class="mono">3/16</strong></div>
+      </div>
+
+      <div class="p-group">
+        <div class="p-label">Уровень чтения / Russian Reading Stage</div>
+        <div class="segmented" id="levelSeg">
+          <button class="seg-btn" data-lvl="1" onclick="setLevel(1)">1 • Буквы</button>
+          <button class="seg-btn" data-lvl="2" onclick="setLevel(2)">2 • Слоги</button>
+          <button class="seg-btn" data-lvl="3" onclick="setLevel(3)">3 • Слова</button>
+        </div>
+        <div class="p-note" id="levelDescNote">Level 1 (Pre-reader): Big Cyrillic letters + picture hints + full Russian audio.</div>
+      </div>
+
+      <div class="p-group">
+        <div class="p-label">Подсказки для родителей / Parent Helper Subtitles</div>
+        <div class="segmented" id="helperSeg">
+          <button class="seg-btn" data-helper="off" onclick="setHelper('off')">100% RU</button>
+          <button class="seg-btn" data-helper="en" onclick="setHelper('en')">+ English</button>
+          <button class="seg-btn" data-helper="es" onclick="setHelper('es')">+ Español</button>
+        </div>
+        <div class="p-note">Keep on 100% RU for full immersion, or add tiny EN/ES translations under Russian words.</div>
+      </div>
+
+      <div class="p-group" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+        <div>
+          <div class="p-label" style="margin:0;">Звук и голос / Russian Voice & SFX</div>
+          <div class="p-note" style="margin:2px 0 0;">Native Russian narrator + arcade effects</div>
+        </div>
+        <button id="pSoundBtn" class="btn-3d sky" style="min-height:40px; padding:8px 16px; font-size:14px;" onclick="toggleSound()">Вкл / ON</button>
+      </div>
+
+      <div style="display:flex; gap:10px;">
+        <button class="btn-3d sky" style="flex:1;" onclick="closeModals()">Готово • Done</button>
+        <button class="btn-3d ghost" onclick="confirmReset()">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./shared/curriculum.js"></script>
+  <script src="./shared/store.js"></script>
+  <script src="./shared/voice.js"></script>
+  <script>
+    SW.voice.setBase("./shared/audio/");
+
+    const LEVEL_LABELS = {
+      1: "Уровень 1 • Буквы и картинки",
+      2: "Уровень 2 • Слоги (МА, РА, КО)",
+      3: "Уровень 3 • Слова (РАКЕТА, КОТ)"
+    };
+    const LEVEL_NOTES = {
+      1: "Stage 1 (Pre-reader): Large Cyrillic letters + storybook picture clues + full Russian audio.",
+      2: "Stage 2 (Early Syllables): Open 2-letter Russian syllables (МА, РА, КО, ДО, СА) with audio.",
+      3: "Stage 3 (Whole Words): Full Russian words (КОТ, РАКЕТА, МАШИНА, ДИНОЗАВР) & syllable building."
+    };
+
+    function playWelcome() {
+      SW.voice.unlock();
+      SW.voice.tap();
+      SW.voice.play("welcome");
+    }
+
+    function refreshHub() {
+      const s = SW.store.get();
+      document.getElementById("starCount").textContent = s.stars;
+      document.getElementById("readingLevelBadge").textContent = LEVEL_LABELS[s.readingLevel] || LEVEL_LABELS[1];
+      document.getElementById("statKart").textContent = `${s.unlockedKarts.length} / 4 картов`;
+      document.getElementById("statNb").textContent = `${s.nbMissionsDone} миссий`;
+      document.getElementById("statDraw").textContent = `${s.unlockedStamps.length} / 16 стикеров`;
+
+      document.getElementById("artKart").innerHTML = SW.ART_SVGS.gonka;
+      document.getElementById("artDraw").innerHTML = SW.ART_SVGS.raketa;
+
+      // Sync parent modal
+      const masteredCount = Object.keys(s.masteredLetters || {}).length;
+      document.getElementById("pStars").textContent = s.stars;
+      document.getElementById("pLetters").textContent = `${masteredCount}/16`;
+      document.getElementById("pStamps").textContent = `${s.unlockedStamps.length}/16`;
+      document.querySelectorAll("#levelSeg .seg-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.lvl) === s.readingLevel);
+      });
+      document.getElementById("levelDescNote").textContent = LEVEL_NOTES[s.readingLevel] || LEVEL_NOTES[1];
+      document.querySelectorAll("#helperSeg .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.helper === (s.parentHelper || "off"));
+      });
+      const sb = document.getElementById("pSoundBtn");
+      sb.textContent = s.soundOn !== false ? "Вкл • ON" : "Выкл • OFF";
+    }
+
+    function openPassport() {
+      SW.voice.unlock();
+      SW.voice.tap();
+      const s = SW.store.get();
+      const helper = s.parentHelper || "off";
+      const grid = document.getElementById("passportGrid");
+      grid.innerHTML = SW.LETTERS.map((l) => {
+        const cnt = (s.masteredLetters && s.masteredLetters[l.id]) || 0;
+        const stars = [1, 2, 3].map((k) => `<span class="${cnt >= k ? "lit" : ""}">★</span>`).join("");
+        const helpLine = helper !== "off" ? `<div class="lt-helper">${l[helper] || ""}</div>` : "";
+        return `
+          <button class="letter-tile ${cnt > 0 ? "mastered" : ""}" onclick="hearLetter('${l.id}')">
+            <div class="lt-top">
+              <span class="lt-char" style="color:${l.color}">${l.char}</span>
+              <span class="lt-art">${SW.ART_SVGS[l.art] || ""}</span>
+            </div>
+            <div class="lt-word">${l.word}</div>
+            ${helpLine}
+            <div class="lt-stars">${stars}</div>
+          </button>`;
+      }).join("");
+      document.getElementById("passportModal").classList.add("open");
+    }
+
+    function hearLetter(id) {
+      SW.voice.unlock();
+      const l = SW.LETTERS.find((x) => x.id === id);
+      if (!l) return;
+      SW.voice.sparkle(SW.LETTERS.indexOf(l));
+      SW.voice.play(l.audio);
+    }
+
+    function openParentModal() {
+      refreshHub();
+      SW.voice.tap();
+      document.getElementById("parentModal").classList.add("open");
+    }
+
+    function closeModals() {
+      document.querySelectorAll(".modal-backdrop").forEach((m) => m.classList.remove("open"));
+    }
+
+    function setLevel(lvl) {
+      SW.store.setReadingLevel(lvl);
+      SW.voice.tap();
+      refreshHub();
+    }
+
+    function setHelper(h) {
+      SW.store.setParentHelper(h);
+      SW.voice.tap();
+      refreshHub();
+    }
+
+    function toggleSound() {
+      const s = SW.store.get();
+      SW.store.setSound(!(s.soundOn !== false));
+      refreshHub();
+      if (SW.store.get().soundOn) SW.voice.tap();
+    }
+
+    function confirmReset() {
+      if (confirm("Reset Santi's stars and unlocked items?")) {
+        SW.store.resetAll();
+        refreshHub();
+      }
+    }
+
+    // Hold-1.6-seconds Parent Gate so Santi stays immersed in Russian!
+    (function setupParentGate() {
+      const btn = document.getElementById("parentHoldBtn");
+      const fill = document.getElementById("parentHoldFill");
+      let raf = null;
+      let startAt = 0;
+      const HOLD_MS = 1400;
+
+      function cancel() {
+        if (raf) cancelAnimationFrame(raf);
+        raf = null;
+        fill.style.width = "0%";
+      }
+      function step(now) {
+        const pct = Math.min(100, ((now - startAt) / HOLD_MS) * 100);
+        fill.style.width = pct + "%";
+        if (pct >= 100) {
+          cancel();
+          openParentModal();
+          return;
+        }
+        raf = requestAnimationFrame(step);
+      }
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        SW.voice.unlock();
+        startAt = performance.now();
+        raf = requestAnimationFrame(step);
+      });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, cancel));
+    })();
+
+    refreshHub();
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

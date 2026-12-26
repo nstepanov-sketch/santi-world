@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Волшебная Рисовалка — Мир Санти</title>
+  <link rel="stylesheet" href="../../shared/fonts/fonts.css" />
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <style>
+    html, body { height: 100%; overflow: hidden; background: #091326; }
+    .draw-shell {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      padding:
+        max(8px, env(safe-area-inset-top, 8px))
+        max(10px, env(safe-area-inset-right, 10px))
+        max(10px, env(safe-area-inset-bottom, 10px))
+        max(10px, env(safe-area-inset-left, 10px));
+      gap: 8px;
+    }
+
+    .draw-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .dt-left, .dt-right { display: flex; align-items: center; gap: 6px; }
+
+    .canvas-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+      background: #0d1b36;
+    }
+    #drawCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    #templateOverlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    /* Bottom Procreate-for-Kids Dock */
+    .draw-dock {
+      flex-shrink: 0;
+      background: rgba(11, 20, 42, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 22px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dock-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .dock-row::-webkit-scrollbar { display: none; }
+
+    .brush-btn {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #e2e8f0;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .brush-btn.active {
+      background: linear-gradient(135deg, #9333ea, #ec4899);
+      border-color: #f9a8d4;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(236, 72, 153, 0.45);
+    }
+
+    .color-dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s;
+    }
+    .color-dot.active {
+      transform: scale(1.18);
+      border-color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.7);
+    }
+
+    /* Russian Letter-Locked Magic Stamp Strip */
+    .stamp-btn {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      padding: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .stamp-btn.active {
+      border-color: #fbbf24;
+      background: rgba(251, 191, 36, 0.22);
+      transform: scale(1.06);
+    }
+    .stamp-btn.locked svg { filter: grayscale(0.85) opacity(0.45); }
+    .stamp-lock-badge {
+      position: absolute;
+      right: -3px;
+      top: -4px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      color: #451a03;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid #fef08a;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Magic Cyrillic Letter Trace Modal */
+    .trace-canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto 14px;
+      border-radius: 24px;
+      background: radial-gradient(circle at 50% 45%, #172a52, #091326);
+      border: 2px solid rgba(251, 191, 36, 0.5);
+      overflow: hidden;
+      box-shadow: inset 0 0 30px rgba(56, 189, 248, 0.18);
+    }
+    #traceCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .trace-progress-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .trace-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #fbbf24, #4ade80);
+      transition: width 0.15s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="draw-shell">
+    <header class="draw-top">
+      <div class="dt-left">
+        <a class="glass-pill" href="../../index.html" style="height:38px; padding:0 12px;">
+          <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          <span>Мир Санти</span>
+        </a>
+        <button class="glass-pill" style="height:38px; padding:0 12px;" onclick="cycleTemplate()">Раскраска</button>
+        <button class="glass-pill" style="height:38px; padding:0 12px;" onclick="togglePaper()">Фон</button>
+      </div>
+      <div class="dt-right">
+        <button class="glass-pill" style="height:38px; padding:0 12px;" onclick="undoDraw()">↩</button>
+        <button class="glass-pill" style="height:38px; padding:0 12px;" onclick="clearCanvas()">Очистить</button>
+        <button class="glass-pill primary-sky" style="height:38px; padding:0 12px;" onclick="savePNG()">Сохранить</button>
+        <div class="glass-pill star-pill" style="height:38px; padding:0 12px;">
+          <svg class="ic-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span id="starCount" class="mono">10</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="canvas-stage" id="canvasStage">
+      <canvas id="drawCanvas"></canvas>
+      <svg id="templateOverlay" viewBox="0 0 600 450" preserveAspectRatio="xMidYMid meet"></svg>
+    </main>
+
+    <footer class="draw-dock">
+      <!-- Brushes + Colors -->
+      <div class="dock-row">
+        <button class="brush-btn active" data-brush="rainbow" onclick="setBrush('rainbow')">Радуга</button>
+        <button class="brush-btn" data-brush="neon" onclick="setBrush('neon')">Неон</button>
+        <button class="brush-btn" data-brush="glitter" onclick="setBrush('glitter')">Звёзды</button>
+        <button class="brush-btn" data-brush="marker" onclick="setBrush('marker')">Маркер</button>
+        <button id="mirrorBtn" class="brush-btn" onclick="toggleMirror()">Зеркало</button>
+        <div id="colorPalette" style="display:flex; gap:6px; margin-left:4px;"></div>
+      </div>
+
+      <!-- 16 Magic Russian Stamps (Tap locked stamp -> Trace its Cyrillic Letter to Unlock!) -->
+      <div class="dock-row" id="stampRow"></div>
+    </footer>
+  </div>
+
+  <!-- Magic Russian Letter Trace Unlock Modal -->
+  <div id="traceModal" class="modal-backdrop" onclick="if(event.target===this) closeTrace()">
+    <div class="modal-sheet" style="text-align:center;">
+      <div class="sheet-head" style="text-align:left;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div id="traceArtPreview" style="width:48px; height:48px;"></div>
+          <div>
+            <h2 id="traceTitle">Буква Р — РАКЕТА</h2>
+            <div class="sheet-sub" id="traceSub">Обведи светящуюся букву, чтобы открыть стикер!</div>
+          </div>
+        </div>
+        <button class="close-circle" onclick="closeTrace()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="trace-canvas-wrap">
+        <canvas id="traceCanvas"></canvas>
+      </div>
+      <div class="trace-progress-bar"><div id="traceFill" class="trace-progress-fill"></div></div>
+      <button class="btn-3d sky" style="width:100%;" onclick="replayTraceVoice()">🔊 Послушать букву</button>
+    </div>
+  </div>
+
+  <script src="../../shared/curriculum.js"></script>
+  <script src="../../shared/store.js"></script>
+  <script src="../../shared/voice.js"></script>
+  <script>
+    SW.voice.setBase("../../shared/audio/");
+
+    const COLORS = ["#f43f5e", "#f97316", "#facc15", "#22c55e", "#38bdf8", "#8b5cf6", "#ec4899", "#ffffff"];
+    const TEMPLATES = [
+      { id: "none", svg: "" },
+      {
+        id: "rocket",
+        svg: `<g stroke="#93c5fd" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M300 45 C365 100 390 190 390 300 H210 C210 190 235 100 300 45 Z"/>
+          <circle cx="300" cy="185" r="42"/>
+          <path d="M210 245 L145 320 H210 M390 245 L455 320 H390"/>
+          <path d="M250 300 L300 405 L350 300"/>
+          <circle cx="115" cy="105" r="24"/><circle cx="485" cy="125" r="32"/>
+        </g>`
+      },
+      {
+        id: "car",
+        svg: `<g stroke="#93c5fd" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M100 280 L150 175 H390 L470 250 H520 V320 H80 V280 Z"/>
+          <path d="M180 195 H365 L425 250 H155 Z"/>
+          <circle cx="175" cy="325" r="46"/><circle cx="175" cy="325" r="18"/>
+          <circle cx="425" cy="325" r="46"/><circle cx="425" cy="325" r="18"/>
+          <path d="M80 240 L125 240 L135 205 H90 Z"/>
+        </g>`
+      },
+      {
+        id: "dino",
+        svg: `<g stroke="#93c5fd" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M130 330 C130 240 205 210 280 210 H310 V110 C310 65 350 45 395 45 C445 45 475 75 475 115 C475 155 440 175 400 175 H370 V340 H130 Z"/>
+          <circle cx="425" cy="95" r="10"/>
+          <rect x="190" y="340" width="46" height="65" rx="14"/>
+          <rect x="305" y="340" width="46" height="65" rx="14"/>
+          <path d="M310 110 L270 90 L310 75 M310 155 L270 135 L310 120 M280 200 L240 180 L280 165"/>
+        </g>`
+      }
+    ];
+
+    const drawCanvas = document.getElementById("drawCanvas");
+    const ctx = drawCanvas.getContext("2d");
+    const stage = document.getElementById("canvasStage");
+
+    let cw = 600, ch = 400, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let darkPaper = true;
+    let templateIdx = 0;
+    let brush = "rainbow"; // rainbow | neon | glitter | marker | stamp
+    let activeColor = COLORS[0];
+    let mirrorMode = false;
+    let activeStampLetter = null;
+    let rainbowHue = 0;
+    let drawing = false;
+    let lastPt = null;
+    let undoStack = [];
+
+    // Preload SVG images for stamping cleanly onto canvas
+    const artImgs = {};
+    for (const [k, svg] of Object.entries(SW.ART_SVGS)) {
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      artImgs[k] = img;
+    }
+
+    function resizeDraw() {
+      const snap = drawCanvas.width > 0 ? drawCanvas.toDataURL() : null;
+      const r = stage.getBoundingClientRect();
+      cw = Math.max(260, Math.floor(r.width));
+      ch = Math.max(220, Math.floor(r.height));
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      drawCanvas.width = Math.round(cw * dpr);
+      drawCanvas.height = Math.round(ch * dpr);
+      fillBg();
+      if (snap) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.save(); ctx.scale(dpr, dpr);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          ctx.restore();
+        };
+        img.src = snap;
+      }
+    }
+    window.addEventListener("resize", resizeDraw);
+
+    function fillBg() {
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = darkPaper ? "#0d1b36" : "#fffdf7";
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.restore();
+    }
+
+    function pushUndo() {
+      if (undoStack.length >= 12) undoStack.shift();
+      undoStack.push(drawCanvas.toDataURL());
+    }
+
+    function undoDraw() {
+      SW.voice.tap();
+      if (!undoStack.length) return;
+      const url = undoStack.pop();
+      const img = new Image();
+      img.onload = () => {
+        ctx.save(); ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, cw, ch);
+        ctx.restore();
+      };
+      img.src = url;
+    }
+
+    function clearCanvas() {
+      SW.voice.tap();
+      pushUndo();
+      fillBg();
+    }
+
+    function togglePaper() {
+      SW.voice.tap();
+      darkPaper = !darkPaper;
+      pushUndo();
+      fillBg();
+    }
+
+    function cycleTemplate() {
+      SW.voice.tap();
+      templateIdx = (templateIdx + 1) % TEMPLATES.length;
+      document.getElementById("templateOverlay").innerHTML = TEMPLATES[templateIdx].svg;
+    }
+
+    function savePNG() {
+      SW.voice.fanfare();
+      const a = document.createElement("a");
+      a.download = "santi_art.png";
+      a.href = drawCanvas.toDataURL("image/png");
+      a.click();
+    }
+
+    function syncStars() {
+      document.getElementById("starCount").textContent = SW.store.get().stars;
+    }
+
+    function buildPalette() {
+      const p = document.getElementById("colorPalette");
+      p.innerHTML = COLORS.map((c) => `
+        <button class="color-dot ${c === activeColor ? "active" : ""}" style="background:${c}" onclick="pickColor('${c}')"></button>
+      `).join("");
+    }
+
+    function pickColor(c) {
+      SW.voice.tap();
+      activeColor = c;
+      if (brush === "rainbow" || brush === "stamp") setBrush("neon");
+      buildPalette();
+    }
+
+    function setBrush(b) {
+      SW.voice.tap();
+      brush = b;
+      activeStampLetter = null;
+      document.querySelectorAll(".brush-btn[data-brush]").forEach((el) => {
+        el.classList.toggle("active", el.dataset.brush === b);
+      });
+      renderStamps();
+    }
+
+    function toggleMirror() {
+      SW.voice.tap();
+      mirrorMode = !mirrorMode;
+      document.getElementById("mirrorBtn").classList.toggle("active", mirrorMode);
+    }
+
+    function renderStamps() {
+      const unlocked = SW.store.get().unlockedStamps || [];
+      const row = document.getElementById("stampRow");
+      row.innerHTML = SW.LETTERS.map((l) => {
+        const isUnlocked = unlocked.includes(l.art);
+        const isActive = brush === "stamp" && activeStampLetter && activeStampLetter.id === l.id;
+        return `
+          <button class="stamp-btn ${isUnlocked ? "" : "locked"} ${isActive ? "active" : ""}" onclick="tapStamp('${l.id}')">
+            ${SW.ART_SVGS[l.art] || ""}
+            ${isUnlocked ? "" : `<span class="stamp-lock-badge">${l.char}</span>`}
+          </button>`;
+      }).join("");
+    }
+
+    function tapStamp(letterId) {
+      SW.voice.unlock();
+      const l = SW.LETTERS.find((x) => x.id === letterId);
+      if (!l) return;
+      const unlocked = SW.store.get().unlockedStamps || [];
+      if (unlocked.includes(l.art)) {
+        brush = "stamp";
+        activeStampLetter = l;
+        document.querySelectorAll(".brush-btn[data-brush]").forEach((el) => el.classList.remove("active"));
+        SW.voice.pop();
+        SW.voice.play(l.audio);
+        renderStamps();
+      } else {
+        openTraceQuest(l);
+      }
+    }
+
+    // Drawing Canvas Pointer Events
+    function getDrawPt(e) {
+      const r = drawCanvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    function strokeSeg(p1, p2) {
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      const pairs = mirrorMode
+        ? [[p1, p2], [{ x: cw - p1.x, y: p1.y }, { x: cw - p2.x, y: p2.y }]]
+        : [[p1, p2]];
+
+      rainbowHue = (rainbowHue + 4) % 360;
+      const col = brush === "rainbow" ? `hsl(${rainbowHue}, 95%, 60%)` : activeColor;
+
+      for (const [a, b] of pairs) {
+        if (brush === "glitter") {
+          for (let i = 0; i < 3; i++) {
+            const gx = b.x + (Math.random() - 0.5) * 28;
+            const gy = b.y + (Math.random() - 0.5) * 28;
+            const gr = 2.5 + Math.random() * 5;
+            ctx.fillStyle = `hsl(${(rainbowHue + i * 50) % 360}, 100%, 72%)`;
+            ctx.beginPath();
+            ctx.moveTo(gx, gy - gr); ctx.lineTo(gx + gr * 0.4, gy - gr * 0.4);
+            ctx.lineTo(gx + gr, gy); ctx.lineTo(gx + gr * 0.4, gy + gr * 0.4);
+            ctx.lineTo(gx, gy + gr); ctx.lineTo(gx - gr * 0.4, gy + gr * 0.4);
+            ctx.lineTo(gx - gr, gy); ctx.lineTo(gx - gr * 0.4, gy - gr * 0.4);
+            ctx.closePath(); ctx.fill();
+          }
+        } else {
+          if (brush === "neon" || brush === "rainbow") {
+            ctx.shadowColor = col;
+            ctx.shadowBlur = 16;
+          }
+          ctx.strokeStyle = col;
+          ctx.lineWidth = brush === "marker" ? 16 : 12;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function placeStamp(pt) {
+      if (!activeStampLetter) return;
+      const img = artImgs[activeStampLetter.art];
+      if (!img || !img.complete) return;
+      const sz = Math.max(64, Math.min(96, cw * 0.14));
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const pts = mirrorMode ? [pt, { x: cw - pt.x, y: pt.y }] : [pt];
+      pts.forEach((p) => ctx.drawImage(img, p.x - sz / 2, p.y - sz / 2, sz, sz));
+      ctx.restore();
+      SW.voice.pop();
+      SW.voice.play(activeStampLetter.audio);
+    }
+
+    drawCanvas.addEventListener("pointerdown", (e) => {
+      SW.voice.unlock();
+      try { drawCanvas.setPointerCapture(e.pointerId); } catch {}
+      pushUndo();
+      const pt = getDrawPt(e);
+      if (brush === "stamp") {
+        placeStamp(pt);
+        return;
+      }
+      drawing = true;
+      lastPt = pt;
+      strokeSeg(pt, { x: pt.x + 0.5, y: pt.y + 0.5 });
+    });
+
+    drawCanvas.addEventListener("pointermove", (e) => {
+      if (!drawing) return;
+      const pt = getDrawPt(e);
+      strokeSeg(lastPt, pt);
+      lastPt = pt;
+    });
+    ["pointerup", "pointercancel"].forEach((ev) => drawCanvas.addEventListener(ev, () => { drawing = false; lastPt = null; }));
+
+    // =========================================================================
+    // MAGIC CYRILLIC LETTER TRACE UNLOCK MINI-QUEST!
+    // =========================================================================
+    const traceCanvas = document.getElementById("traceCanvas");
+    const tctx = traceCanvas.getContext("2d");
+    let traceLetter = null;
+    let traceNodes = []; // { x, y, hit }
+    let tracing = false;
+    let traceDone = false;
+
+    function openTraceQuest(l) {
+      traceLetter = l;
+      traceDone = false;
+      const helper = SW.store.get().parentHelper || "off";
+      const hTxt = helper !== "off" && l[helper] ? ` (${l[helper]})` : "";
+      document.getElementById("traceTitle").textContent = `Буква ${l.char} — ${l.word}${hTxt}`;
+      document.getElementById("traceArtPreview").innerHTML = SW.ART_SVGS[l.art] || "";
+      document.getElementById("traceFill").style.width = "0%";
+      document.getElementById("traceModal").classList.add("open");
+
+      // Sample evenly-spaced forgiving guide checkpoints along the Cyrillic strokes!
+      traceNodes = [];
+      for (const stroke of l.strokes) {
+        for (let i = 0; i < stroke.length - 1; i++) {
+          const [x1, y1] = stroke[i];
+          const [x2, y2] = stroke[i + 1];
+          const steps = 6;
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            traceNodes.push({ x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t, hit: false });
+          }
+        }
+      }
+
+      setTimeout(() => {
+        const r = traceCanvas.parentElement.getBoundingClientRect();
+        const sz = Math.max(220, Math.floor(r.width));
+        traceCanvas.width = sz * 2;
+        traceCanvas.height = sz * 2;
+        renderTrace();
+      }, 40);
+
+      SW.voice.playSequence(["trace_hint", l.audio]);
+    }
+
+    function replayTraceVoice() {
+      SW.voice.unlock();
+      if (traceLetter) SW.voice.play(traceLetter.audio);
+    }
+
+    function closeTrace() {
+      document.getElementById("traceModal").classList.remove("open");
+      traceLetter = null;
+    }
+
+    function renderTrace() {
+      if (!traceLetter) return;
+      const w = traceCanvas.width / 2;
+      tctx.save();
+      tctx.scale(2, 2);
+      tctx.clearRect(0, 0, w, w);
+
+      // Soft giant glowing template letter behind guide strokes
+      tctx.font = `700 ${Math.round(w * 0.78)}px "Fredoka", "Rubik", sans-serif`;
+      tctx.textAlign = "center";
+      tctx.textBaseline = "middle";
+      tctx.fillStyle = "rgba(255,255,255,0.07)";
+      tctx.fillText(traceLetter.char, w / 2, w / 2 + 6);
+
+      // Guide dashed rails
+      tctx.strokeStyle = "rgba(125, 211, 252, 0.45)";
+      tctx.lineWidth = 18;
+      tctx.lineCap = "round";
+      tctx.lineJoin = "round";
+      tctx.setLineDash([12, 12]);
+      for (const stroke of traceLetter.strokes) {
+        tctx.beginPath();
+        stroke.forEach(([nx, ny], i) => {
+          if (i === 0) tctx.moveTo(nx * w, ny * w);
+          else tctx.lineTo(nx * w, ny * w);
+        });
+        tctx.stroke();
+      }
+      tctx.setLineDash([]);
+
+      // Draw glowing checkpoints (gold stars once traced!)
+      traceNodes.forEach((n, idx) => {
+        const px = n.x * w, py = n.y * w;
+        if (n.hit) {
+          tctx.fillStyle = `hsl(${(idx * 14) % 360}, 95%, 64%)`;
+          tctx.shadowColor = "#fbbf24";
+          tctx.shadowBlur = 14;
+          tctx.beginPath(); tctx.arc(px, py, 13, 0, Math.PI * 2); tctx.fill();
+          tctx.shadowBlur = 0;
+        } else {
+          tctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+          tctx.beginPath(); tctx.arc(px, py, 5, 0, Math.PI * 2); tctx.fill();
+        }
+      });
+      tctx.restore();
+    }
+
+    function handleTracePt(e) {
+      if (!traceLetter || traceDone) return;
+      const r = traceCanvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width;
+      const ny = (e.clientY - r.top) / r.height;
+      let newHits = 0;
+      traceNodes.forEach((n) => {
+        if (!n.hit && Math.hypot(n.x - nx, n.y - ny) < 0.11) {
+          n.hit = true;
+          newHits++;
+        }
+      });
+      if (newHits > 0) {
+        const doneCount = traceNodes.filter((n) => n.hit).length;
+        const pct = Math.min(100, Math.round((doneCount / traceNodes.length) * 100));
+        document.getElementById("traceFill").style.width = pct + "%";
+        SW.voice.sparkle(doneCount);
+        renderTrace();
+
+        if (pct >= 74) {
+          traceDone = true;
+          traceNodes.forEach((n) => { n.hit = true; });
+          document.getElementById("traceFill").style.width = "100%";
+          renderTrace();
+          SW.store.unlockStamp(traceLetter.art);
+          SW.store.recordLetter(traceLetter.id);
+          SW.store.addStars(10);
+          syncStars();
+          SW.voice.fanfare();
+          SW.voice.playSequence(["unlock_stamp", traceLetter.audio]);
+          const unlockedLetter = traceLetter;
+          setTimeout(() => {
+            closeTrace();
+            brush = "stamp";
+            activeStampLetter = unlockedLetter;
+            document.querySelectorAll(".brush-btn[data-brush]").forEach((el) => el.classList.remove("active"));
+            renderStamps();
+          }, 950);
+        }
+      }
+    }
+
+    traceCanvas.addEventListener("pointerdown", (e) => {
+      SW.voice.unlock();
+      tracing = true;
+      handleTracePt(e);
+    });
+    traceCanvas.addEventListener("pointermove", (e) => {
+      if (tracing) handleTracePt(e);
+    });
+    ["pointerup", "pointercancel"].forEach((ev) => traceCanvas.addEventListener(ev, () => { tracing = false; }));
+
+    syncStars();
+    buildPalette();
+    renderStamps();
+    resizeDraw();
+  </script>
+</body>
+</html>

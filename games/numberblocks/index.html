@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Блоки-Цифры — Мир Санти</title>
+  <link rel="stylesheet" href="../../shared/fonts/fonts.css" />
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <style>
+    html, body { height: 100%; overflow: hidden; background: #0b1b3a; }
+    #nbCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .nb-hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(10px, env(safe-area-inset-top, 10px))
+        max(12px, env(safe-area-inset-right, 12px))
+        max(12px, env(safe-area-inset-bottom, 12px))
+        max(12px, env(safe-area-inset-left, 12px));
+    }
+
+    .nb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+    .nb-left, .nb-right { display: flex; align-items: center; gap: 8px; }
+
+    .mode-seg {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(11, 20, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(16px);
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #fff;
+    }
+
+    /* Equation / Mission Banner */
+    .math-banner {
+      pointer-events: auto;
+      margin: 8px auto 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 18px 9px 12px;
+      border-radius: 22px;
+      background: rgba(9, 17, 38, 0.84);
+      border: 1.5px solid rgba(125, 211, 252, 0.45);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      cursor: pointer;
+    }
+    .mb-orb {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      color: #fff;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .mb-orb svg { width: 20px; height: 20px; }
+    .mb-main {
+      font-family: var(--font-display);
+      font-size: clamp(19px, 3.6vw, 28px);
+      font-weight: 700;
+      color: #fef08a;
+      line-height: 1.05;
+    }
+    .mb-sub {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #bae6fd;
+    }
+
+    /* Bottom Spawn Dock (1..10) + Split Tool */
+    .nb-dock {
+      pointer-events: auto;
+      width: min(100%, 760px);
+      margin: 0 auto;
+      background: rgba(9, 17, 38, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 22px;
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+    .spawn-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      flex: 1;
+      padding: 2px;
+    }
+    .spawn-row::-webkit-scrollbar { display: none; }
+    .spawn-btn {
+      min-width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+      transition: transform 0.12s;
+    }
+    .spawn-btn:active { transform: scale(0.9); }
+
+    .tool-btn {
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 13px;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .tool-btn.active {
+      background: linear-gradient(135deg, #f43f5e, #ec4899);
+      border-color: #fda4af;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="nbCanvas"></canvas>
+
+  <div class="nb-hud">
+    <div>
+      <div class="nb-top">
+        <div class="nb-left">
+          <a class="glass-pill" href="../../index.html">
+            <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            <span>Мир Санти</span>
+          </a>
+          <div class="mode-seg">
+            <button id="mMissionBtn" class="mode-btn active" onclick="setMode('mission')">Миссия</button>
+            <button id="mSandboxBtn" class="mode-btn" onclick="setMode('sandbox')">Свободно</button>
+          </div>
+        </div>
+
+        <div class="nb-right">
+          <div class="glass-pill star-pill">
+            <svg class="ic-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span id="starCount" class="mono">10</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;">
+        <button class="math-banner" onclick="speakBanner()">
+          <span class="mb-orb">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </span>
+          <div style="text-align:left;">
+            <div id="bannerMain" class="mb-main">Собери число 5 • ПЯТЬ</div>
+            <div id="bannerSub" class="mb-sub">Соедини блоки вместе и поставь на мост!</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Spawn & Split Dock -->
+    <div class="nb-dock">
+      <div class="spawn-row" id="spawnRow"></div>
+      <button id="splitToolBtn" class="tool-btn" onclick="toggleSplitMode()">
+        <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+        <span>Делить</span>
+      </button>
+      <button class="tool-btn" onclick="resetStage()" title="Обновить">↻</button>
+    </div>
+  </div>
+
+  <script src="../../shared/curriculum.js"></script>
+  <script src="../../shared/store.js"></script>
+  <script src="../../shared/voice.js"></script>
+  <script>
+    SW.voice.setBase("../../shared/audio/");
+
+    const canvas = document.getElementById("nbCanvas");
+    const ctx = canvas.getContext("2d");
+    let cw = window.innerWidth, ch = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let mode = "mission"; // "mission" | "sandbox"
+    let splitMode = false;
+    let time = 0;
+    let nextId = 1;
+
+    // Living Numberblock entities on the playground
+    // { id, val, x, y, vx, vy, bounce, blinkPhase, countFlash }
+    let blocks = [];
+    let dragBlock = null;
+    let dragOffX = 0, dragOffY = 0;
+    let dragMoved = false;
+    let pointerX = 0, pointerY = 0;
+
+    // Mission state
+    let missionTarget = 5;
+    let missionSolved = false;
+    let sparks = [];
+    let floaters = [];
+
+    function unitSize() {
+      return Math.max(24, Math.min(44, Math.min(cw, ch) * 0.068));
+    }
+
+    function blockDims(val) {
+      const spec = SW.NUMBERBLOCKS[val] || SW.NUMBERBLOCKS[1];
+      const u = unitSize();
+      const cols = spec.cols;
+      const rows = Math.ceil(val / cols);
+      return { w: cols * u, h: rows * u, cols, rows, u };
+    }
+
+    function rescueZoneRect() {
+      const isPort = ch > cw * 1.02;
+      const u = unitSize();
+      const w = Math.max(115, u * 3.4);
+      const h = Math.max(135, u * 4.4);
+      return isPort
+        ? { x: cw / 2 - w / 2, y: 158, w, h }
+        : { x: Math.max(24, cw * 0.08), y: ch * 0.52 - h / 2, w, h };
+    }
+
+    function resize() {
+      cw = window.innerWidth;
+      ch = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function syncStars() {
+      document.getElementById("starCount").textContent = SW.store.get().stars;
+    }
+
+    // Build Bottom 1..10 Spawn Buttons
+    function buildSpawnDock() {
+      const row = document.getElementById("spawnRow");
+      row.innerHTML = "";
+      for (let n = 1; n <= 10; n++) {
+        const spec = SW.NUMBERBLOCKS[n];
+        const btn = document.createElement("button");
+        btn.className = "spawn-btn";
+        btn.textContent = n;
+        btn.style.background = n === 7
+          ? "linear-gradient(135deg,#ef4444,#facc15,#22c55e,#38bdf8,#a855f7)"
+          : n === 10
+          ? "#ffffff"
+          : spec.colors[0];
+        if (n === 10) { btn.style.color = "#dc2626"; btn.style.borderColor = "#ef4444"; }
+        btn.onclick = () => {
+          SW.voice.unlock();
+          spawnBlock(n);
+          SW.voice.pop();
+          SW.voice.play(`n_${n}`);
+        };
+        row.appendChild(btn);
+      }
+    }
+
+    function spawnBlock(val, x, y) {
+      const isPort = ch > cw * 1.02;
+      const bx = x ?? (isPort ? cw * (0.2 + Math.random() * 0.6) : cw * (0.36 + Math.random() * 0.5));
+      const by = y ?? (isPort ? ch * (0.56 + Math.random() * 0.18) : ch * (0.45 + Math.random() * 0.25));
+      const b = { id: nextId++, val, x: bx, y: by, bounce: 1, blink: Math.random() * 6, flash: 0 };
+      blocks.push(b);
+      return b;
+    }
+
+    function setBanner(main, sub) {
+      document.getElementById("bannerMain").textContent = main;
+      document.getElementById("bannerSub").textContent = sub;
+    }
+
+    function helperNum(n) {
+      const h = SW.store.get().parentHelper || "off";
+      if (h === "off") return "";
+      const nb = SW.NUMBERBLOCKS[n];
+      return nb && nb[h] ? ` (${nb[h]})` : "";
+    }
+
+    function startMission() {
+      missionSolved = false;
+      blocks = [];
+      const done = SW.store.get().nbMissionsDone || 0;
+      // Progressive friendly Numberblocks targets: 3, 4, 5, 6, 7, 8, 9, 10, up to 12!
+      const targets = [3, 4, 5, 6, 7, 5, 8, 9, 10, 6, 7, 10, 12];
+      missionTarget = targets[done % targets.length];
+
+      // Generate friendly starter blocks that sum cleanly to missionTarget (+1 extra block)
+      const a = Math.max(1, Math.floor(Math.random() * (missionTarget - 1)) + 1);
+      const b = missionTarget - a;
+      const extra = Math.max(1, Math.min(5, Math.floor(Math.random() * 4) + 1));
+      const parts = [a, b, extra].sort(() => Math.random() - 0.5);
+
+      const isPort = ch > cw * 1.02;
+      parts.forEach((v, i) => {
+        const px = isPort
+          ? cw * (0.22 + i * 0.28)
+          : cw * (0.42 + i * 0.19);
+        const py = isPort ? ch * 0.68 : ch * 0.58;
+        spawnBlock(v, px, py);
+      });
+
+      const nb = SW.NUMBERBLOCKS[missionTarget];
+      setBanner(
+        `Собери ${missionTarget} • ${nb.ru}${helperNum(missionTarget)}`,
+        "Перетащи блоки друг на друга, чтобы сложить, и поставь на мост!"
+      );
+      SW.voice.playSequence(["nb_build", `n_${missionTarget}`]);
+    }
+
+    function setMode(m) {
+      SW.voice.unlock();
+      SW.voice.tap();
+      mode = m;
+      document.getElementById("mMissionBtn").classList.toggle("active", m === "mission");
+      document.getElementById("mSandboxBtn").classList.toggle("active", m === "sandbox");
+      if (m === "mission") {
+        startMission();
+      } else {
+        blocks = [];
+        spawnBlock(1, cw * 0.3, ch * 0.56);
+        spawnBlock(2, cw * 0.5, ch * 0.56);
+        spawnBlock(3, cw * 0.7, ch * 0.56);
+        setBanner("Песочница Блоков-Цифр", "Соединяй блоки до 20 или нажимай, чтобы считать по-русски!");
+      }
+    }
+
+    function toggleSplitMode() {
+      SW.voice.unlock();
+      SW.voice.tap();
+      splitMode = !splitMode;
+      document.getElementById("splitToolBtn").classList.toggle("active", splitMode);
+    }
+
+    function resetStage() {
+      SW.voice.unlock();
+      SW.voice.tap();
+      if (mode === "mission") startMission();
+      else setMode("sandbox");
+    }
+
+    function speakBanner() {
+      SW.voice.unlock();
+      if (mode === "mission") SW.voice.playSequence(["nb_build", `n_${missionTarget}`]);
+      else SW.voice.play("welcome");
+    }
+
+    function burst(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 220;
+        sparks.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 90, color, r: 4 + Math.random() * 5, life: 1 });
+      }
+    }
+
+    function addFloater(text, x, y, color = "#fef08a") {
+      floaters.push({ text, x, y, color, life: 1 });
+    }
+
+    function splitBlock(b) {
+      if (b.val <= 1) {
+        SW.voice.play("n_1");
+        return;
+      }
+      const left = Math.floor(b.val / 2);
+      const right = b.val - left;
+      blocks = blocks.filter((x) => x.id !== b.id);
+      spawnBlock(left, Math.max(60, b.x - 54), b.y);
+      spawnBlock(right, Math.min(cw - 60, b.x + 54), b.y);
+      SW.voice.split();
+      burst(b.x, b.y, "#38bdf8", 14);
+      addFloater(`${b.val} → ${left} + ${right}`, b.x, b.y - 40, "#7dd3fc");
+      SW.voice.playSequence([`n_${left}`, "op_plus", `n_${right}`]);
+    }
+
+    function hitBlock(px, py) {
+      for (let i = blocks.length - 1; i >= 0; i--) {
+        const b = blocks[i];
+        const d = blockDims(b.val);
+        if (Math.abs(px - b.x) <= d.w / 2 + 16 && Math.abs(py - b.y) <= d.h / 2 + 18) {
+          return b;
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      SW.voice.unlock();
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      const b = hitBlock(e.clientX, e.clientY);
+      if (!b) return;
+      if (splitMode) {
+        splitBlock(b);
+        splitMode = false;
+        document.getElementById("splitToolBtn").classList.remove("active");
+        return;
+      }
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      dragBlock = b;
+      dragOffX = b.x - e.clientX;
+      dragOffY = b.y - e.clientY;
+      dragMoved = false;
+      // Bring to front
+      blocks = blocks.filter((x) => x.id !== b.id);
+      blocks.push(b);
+      SW.voice.tap();
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      if (!dragBlock) return;
+      if (Math.hypot(e.clientX + dragOffX - dragBlock.x, e.clientY + dragOffY - dragBlock.y) > 8) {
+        dragMoved = true;
+      }
+      dragBlock.x = Math.max(36, Math.min(cw - 36, e.clientX + dragOffX));
+      dragBlock.y = Math.max(120, Math.min(ch - 90, e.clientY + dragOffY));
+    });
+
+    function endDrag() {
+      if (!dragBlock) return;
+      const b = dragBlock;
+      dragBlock = null;
+
+      // Tap without drag -> speak Russian number & bounce!
+      if (!dragMoved) {
+        b.bounce = 1;
+        b.flash = 1;
+        const nb = SW.NUMBERBLOCKS[b.val];
+        addFloater(`${b.val} • ${nb.ru}`, b.x, b.y - blockDims(b.val).h / 2 - 26, "#fef08a");
+        SW.voice.pop();
+        SW.voice.play(`n_${b.val}`);
+        return;
+      }
+
+      // Check merge with another Numberblock!
+      for (let i = blocks.length - 1; i >= 0; i--) {
+        const other = blocks[i];
+        if (other.id === b.id) continue;
+        const db = blockDims(b.val);
+        const do2 = blockDims(other.val);
+        const dist = Math.hypot(b.x - other.x, b.y - other.y);
+        if (dist < (db.w + do2.w) * 0.55 + 24 && b.val + other.val <= 20) {
+          const sum = b.val + other.val;
+          const aVal = other.val, bVal = b.val;
+          const mx = other.x, my = other.y;
+          blocks = blocks.filter((x) => x.id !== b.id && x.id !== other.id);
+          const merged = spawnBlock(sum, mx, my);
+          merged.bounce = 1.25;
+          const nb = SW.NUMBERBLOCKS[sum];
+          SW.voice.turbo();
+          SW.voice.playSequence([`n_${aVal}`, "op_plus", `n_${bVal}`, "op_eq", `n_${sum}`]);
+          burst(mx, my, nb.colors[0], 24);
+          addFloater(`${aVal} + ${bVal} = ${sum} (${nb.ru})`, mx, my - blockDims(sum).h / 2 - 28, "#fef08a");
+          if (mode === "sandbox") {
+            setBanner(`${aVal} + ${bVal} = ${sum} • ${nb.ru}${helperNum(sum)}`, "Отлично! Попробуй сложить ещё!");
+          }
+          checkRescueDrop(merged);
+          return;
+        }
+      }
+
+      // Check drop onto Mission Rescue Pedestal!
+      checkRescueDrop(b);
+    }
+
+    function checkRescueDrop(b) {
+      if (mode !== "mission" || missionSolved) return;
+      const rz = rescueZoneRect();
+      const inside = b.x >= rz.x - 24 && b.x <= rz.x + rz.w + 24 && b.y >= rz.y - 24 && b.y <= rz.y + rz.h + 24;
+      if (!inside) return;
+
+      if (b.val === missionTarget) {
+        missionSolved = true;
+        b.x = rz.x + rz.w / 2;
+        b.y = rz.y + rz.h / 2 + 12;
+        b.bounce = 1.4;
+        SW.store.addStars(10);
+        SW.store.incNbMissions();
+        syncStars();
+        SW.voice.fanfare();
+        SW.voice.play("rescue_ok");
+        burst(b.x, b.y, "#fbbf24", 36);
+        burst(b.x, b.y, "#38bdf8", 24);
+        addFloater(`УРА! ${missionTarget} • +10 ★`, b.x, rz.y - 16, "#4ade80");
+        setTimeout(() => { if (mode === "mission") startMission(); }, 2300);
+      } else {
+        SW.voice.boing();
+        SW.voice.playSequence(["try_again", `n_${missionTarget}`]);
+        addFloater(`Нужно ${missionTarget}!`, rz.x + rz.w / 2, rz.y - 12, "#fb7185");
+      }
+    }
+
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+
+    function drawNumberblock(b) {
+      const spec = SW.NUMBERBLOCKS[b.val] || SW.NUMBERBLOCKS[1];
+      const { w, h, cols, rows, u } = blockDims(b.val);
+
+      let sc = 1;
+      if (b.bounce > 0) {
+        sc = 1 + Math.sin(b.bounce * Math.PI * 2) * 0.16 * b.bounce;
+      }
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.scale(sc, 2 - sc > 0.7 ? (1 + (1 - sc) * 0.5) : 1);
+
+      // Soft ground shadow
+      ctx.fillStyle = "rgba(3, 9, 24, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(0, h / 2 + 8, w * 0.56, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Draw stacked living unit blocks (bottom to top!)
+      const startX = -w / 2;
+      const startY = h / 2 - u;
+      let topFaceX = 0, topFaceY = -h / 2 + u / 2;
+
+      for (let i = 0; i < b.val; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const bx = startX + col * u;
+        const by = startY - row * u;
+        if (i === b.val - 1) {
+          topFaceX = startX + (w / 2);
+          topFaceY = by + u / 2;
+        }
+
+        // Authentic Numberblocks unit color (10s white + red rim, 7 rainbow!)
+        let fillCol = spec.colors[i % spec.colors.length];
+        if (b.val > 10) {
+          fillCol = i < 10 ? "#ffffff" : spec.colors[1 + ((i - 10) % (spec.colors.length - 1))];
+        }
+        const strokeCol = (b.val >= 10 && i < 10) ? "#ef4444" : "rgba(255,255,255,0.68)";
+
+        ctx.fillStyle = fillCol;
+        ctx.beginPath();
+        ctx.roundRect(bx + 2, by + 2, u - 4, u - 4, 8);
+        ctx.fill();
+
+        // Top bevel specular highlight
+        ctx.fillStyle = "rgba(255,255,255,0.32)";
+        ctx.beginPath();
+        ctx.roundRect(bx + 5, by + 4, u - 10, (u - 8) * 0.34, 4);
+        ctx.fill();
+
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = (b.val >= 10 && i < 10) ? 2.5 : 1.6;
+        ctx.beginPath();
+        ctx.roundRect(bx + 2, by + 2, u - 4, u - 4, 8);
+        ctx.stroke();
+      }
+
+      // Expressive Eyes & Happy Smile on top row!
+      const isBlinking = Math.sin(time * 1.4 + b.blink) > 0.965;
+      const eyeY = -h / 2 + u * 0.48;
+      const lookDx = Math.max(-2.5, Math.min(2.5, (pointerX - b.x) / 90));
+      const lookDy = Math.max(-2.5, Math.min(2.5, (pointerY - b.y) / 90));
+
+      if (b.val === 1) {
+        // Iconic Numberblock 1 single big cheerful eye!
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(0, eyeY - 2, u * 0.25, 0, Math.PI * 2); ctx.fill();
+        if (!isBlinking) {
+          ctx.fillStyle = "#0f172a";
+          ctx.beginPath(); ctx.arc(lookDx, eyeY - 2 + lookDy, u * 0.12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(lookDx - 2, eyeY - 4 + lookDy, u * 0.045, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        const sp = Math.min(u * 0.28, w * 0.22);
+        [-sp, sp].forEach((ex) => {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(ex, eyeY - 2, u * 0.18, 0, Math.PI * 2); ctx.fill();
+          if (!isBlinking) {
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath(); ctx.arc(ex + lookDx, eyeY - 2 + lookDy, u * 0.09, 0, Math.PI * 2); ctx.fill();
+          }
+        });
+      }
+      // Cute smile
+      ctx.strokeStyle = b.val === 10 ? "#dc2626" : "#0f172a";
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, eyeY + u * 0.12, u * 0.16, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+
+      // Floating Numberling Badge above head!
+      ctx.font = `700 ${Math.round(u * 0.62)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.strokeStyle = "rgba(7, 16, 36, 0.9)";
+      ctx.lineWidth = 5;
+      ctx.strokeText(String(b.val), 0, -h / 2 - 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(String(b.val), 0, -h / 2 - 6);
+
+      ctx.restore();
+    }
+
+    let lastT = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      time += dt;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // Cheerful Storybook Sky & Rolling Hills Background
+      const bg = ctx.createLinearGradient(0, 0, 0, ch);
+      bg.addColorStop(0, "#0c2d5e");
+      bg.addColorStop(0.55, "#0284c7");
+      bg.addColorStop(0.74, "#15803d");
+      bg.addColorStop(1, "#0f5132");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Soft Clouds
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 290 + time * 14) % (cw + 220)) - 110;
+        const cy = 110 + (i % 2) * 52;
+        ctx.beginPath(); ctx.ellipse(cx, cy, 72, 24, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Grassy Horizon Hill
+      ctx.fillStyle = "#16a34a";
+      ctx.beginPath();
+      ctx.moveTo(0, ch * 0.72);
+      ctx.quadraticCurveTo(cw * 0.5, ch * 0.64, cw, ch * 0.72);
+      ctx.lineTo(cw, ch); ctx.lineTo(0, ch); ctx.closePath();
+      ctx.fill();
+
+      // Draw Rescue Bridge Pedestal in Mission Mode
+      if (mode === "mission") {
+        const rz = rescueZoneRect();
+        ctx.save();
+        ctx.fillStyle = missionSolved ? "rgba(34, 197, 94, 0.25)" : "rgba(11, 20, 42, 0.52)";
+        ctx.strokeStyle = missionSolved ? "#4ade80" : "#fbbf24";
+        ctx.lineWidth = 3;
+        ctx.setLineDash(missionSolved ? [] : [10, 7]);
+        ctx.beginPath();
+        ctx.roundRect(rz.x, rz.y, rz.w, rz.h, 22);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const nb = SW.NUMBERBLOCKS[missionTarget];
+        ctx.fillStyle = "#fef08a";
+        ctx.font = `700 32px "JetBrains Mono", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(String(missionTarget), rz.x + rz.w / 2, rz.y + 42);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.font = `700 15px "Fredoka", "Rubik", sans-serif`;
+        ctx.fillText(nb.ru, rz.x + rz.w / 2, rz.y + 64);
+
+        // Mini bridge base under slot
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.roundRect(rz.x - 10, rz.y + rz.h - 14, rz.w + 20, 14, 7);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Update & Draw Living Numberblocks
+      for (const b of blocks) {
+        if (b.bounce > 0) b.bounce = Math.max(0, b.bounce - dt * 2.4);
+        drawNumberblock(b);
+      }
+
+      // Sparks & Floaters
+      sparks = sparks.filter((sp) => {
+        sp.life -= dt * 1.4;
+        if (sp.life <= 0) return false;
+        sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 380 * dt;
+        ctx.globalAlpha = sp.life;
+        ctx.fillStyle = sp.color;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
+        return true;
+      });
+      ctx.globalAlpha = 1;
+
+      floaters = floaters.filter((fl) => {
+        fl.life -= dt * 0.72;
+        fl.y -= dt * 36;
+        if (fl.life <= 0) return false;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, fl.life * 1.5);
+        ctx.font = `700 ${Math.round(Math.min(30, cw * 0.055))}px "Fredoka", "Rubik", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "#071024";
+        ctx.lineWidth = 6;
+        ctx.strokeText(fl.text, fl.x, fl.y);
+        ctx.fillStyle = fl.color;
+        ctx.fillText(fl.text, fl.x, fl.y);
+        ctx.restore();
+        return true;
+      });
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    syncStars();
+    buildSpawnDock();
+    startMission();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

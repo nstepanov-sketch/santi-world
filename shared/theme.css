@@ -1,0 +1,227 @@
+/* ============================================================================
+   МИР САНТИ — UNIFIED 5-STAR APPLE ARCADE / iOS DESIGN SYSTEM
+   Typography: Fredoka + Rubik (Cyrillic/Latin) + JetBrains Mono (tabular-nums)
+   ============================================================================ */
+
+:root {
+  --font-display: "Fredoka", "Rubik", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: "Rubik", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --bg-deep: #071024;
+  --glass: rgba(11, 20, 42, 0.66);
+  --glass-strong: rgba(13, 23, 48, 0.92);
+  --border: rgba(255, 255, 255, 0.16);
+  --highlight: rgba(255, 255, 255, 0.28);
+  --gold: #fbbf24;
+  --gold-bright: #fef08a;
+  --sky: #38bdf8;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  background: var(--bg-deep);
+  color: var(--text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button, a {
+  font-family: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ic { width: 19px; height: 19px; flex-shrink: 0; }
+.ic-sm { width: 16px; height: 16px; flex-shrink: 0; }
+
+/* Frosted Glass Pill Buttons */
+.glass-pill {
+  height: 42px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 0 1px 0 var(--highlight), 0 8px 24px rgba(4, 9, 24, 0.36);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s;
+}
+.glass-pill:hover { border-color: rgba(255, 255, 255, 0.34); transform: translateY(-1px); }
+.glass-pill:active { transform: scale(0.95); }
+
+.glass-pill.star-pill {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.2));
+  border-color: rgba(253, 224, 71, 0.5);
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.glass-pill.primary-sky {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.88), rgba(37, 99, 235, 0.9));
+  border-color: rgba(186, 230, 253, 0.45);
+}
+
+/* Tactile 3D Arcade Buttons */
+.btn-3d {
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s;
+}
+.btn-3d:active { transform: translateY(3px) scale(0.98); }
+
+.btn-3d.gold {
+  background: linear-gradient(180deg, #fef08a 0%, #fbbf24 55%, #f59e0b 100%);
+  color: #451a03;
+  border-color: rgba(254, 249, 195, 0.9);
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.8), 0 4px 0 #b45309, 0 12px 28px rgba(245, 158, 11, 0.4);
+}
+.btn-3d.sky {
+  background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+  color: #fff;
+  border-color: rgba(186, 230, 253, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 0 #1e40af, 0 12px 24px rgba(37, 99, 235, 0.4);
+}
+.btn-3d.emerald {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #fff;
+  border-color: rgba(187, 247, 208, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 0 #15803d, 0 12px 24px rgba(22, 163, 74, 0.38);
+}
+.btn-3d.ghost {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Frosted Spring Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 24, 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.modal-sheet {
+  width: min(100%, 520px);
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: linear-gradient(175deg, rgba(20, 32, 62, 0.96), rgba(9, 16, 34, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 28px;
+  padding: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 32px 80px rgba(0, 0, 0, 0.7);
+  transform: scale(0.92) translateY(14px);
+  transition: transform 0.34s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+.modal-backdrop.open .modal-sheet { transform: scale(1) translateY(0); }
+.modal-sheet.wide { width: min(100%, 840px); }
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.sheet-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+}
+.sheet-sub {
+  margin-top: 3px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.close-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.close-circle svg { width: 16px; height: 16px; }
+
+/* iOS Segmented Control */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(5, 10, 22, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.seg-btn {
+  padding: 10px 6px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+.seg-btn.active {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.3), rgba(37, 99, 235, 0.36));
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
