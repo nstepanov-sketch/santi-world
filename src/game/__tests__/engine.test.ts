@@ -12,7 +12,9 @@ import {
   getAdjustedPrice,
   getBestClothingTier,
   getGoalProgress,
+  getJobHireChance,
   getLessonsRequiredForDegree,
+  getShortestRingPath,
   getTravelHours,
   leaveLocation,
   moveAndEnterLocation,
@@ -158,3 +160,39 @@ test('Clothes decay down to wooden barrel after 6 weeks & AI plays multi-week tu
   assert.equal(getBestClothingTier(state.players[0]), 'none');
   assert.ok(state.week >= 7);
 });
+
+test('getJobHireChance returns 100% for Cook, 0% with reasons when unqualified, and luck % when qualified', () => {
+  const state = createNewGame({
+    edition: 'classic',
+    mode: 'solo',
+    players: [
+      {
+        id: 'p1',
+        name: 'Nick',
+        avatarId: 'avatar_player2',
+        accentColor: '#0f766e',
+        isAI: false,
+        goals: { wealth: 50, happiness: 50, education: 50, career: 50 },
+      },
+    ],
+  });
+
+  const p = getActivePlayer(state);
+  const cook = EDITIONS.classic.jobs.find((j) => j.id === 'mb_cook')!;
+  const gm = EDITIONS.classic.jobs.find((j) => j.id === 'fa_gm')!;
+  const clerk = EDITIONS.classic.jobs.find((j) => j.id === 'zm_clerk')!;
+
+  assert.equal(getJobHireChance(state, p, cook).chance, 100);
+  const gmAssess = getJobHireChance(state, p, gm);
+  assert.equal(gmAssess.chance, 0);
+  assert.ok(gmAssess.reasons.length >= 2);
+
+  p.experience = 10;
+  p.dependability = 10;
+  const clerkAssess = getJobHireChance(state, p, clerk);
+  assert.ok(clerkAssess.chance > 0 && clerkAssess.chance < 100);
+
+  const path = getShortestRingPath('low_cost_housing', 'zmart');
+  assert.deepEqual(path, ['pawn_shop', 'zmart']);
+});
+

@@ -295,8 +295,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       </header>
 
-      {/* Dual-Edition Selector right in Main Menu */}
-      <section aria-label="Choose game edition" className="edition-selector-grid">
+      {/* Compact Dual-Edition Switcher right in Main Menu */}
+      <section aria-label="Choose game edition" className="edition-switcher">
         {(['classic', 'modern'] as EditionId[]).map((edId) => {
           const item = EDITIONS[edId];
           const selected = edition === edId;
@@ -304,22 +304,20 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               key={edId}
               type="button"
-              className={`edition-card ${selected ? 'selected' : ''}`}
+              className={`edition-pill-card ${selected ? 'selected' : ''}`}
               onClick={() => onChangeEdition(edId)}
             >
-              <img className="edition-thumb" src={item.boardCenterImage} alt={item.title} />
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <span className={`pill ${selected ? 'pill-teal' : ''}`}>{item.badge}</span>
-                  {selected && (
-                    <span className="pill pill-sage">
-                      <Check size={12} /> Selected
-                    </span>
-                  )}
-                </div>
                 <h2>{item.title}</h2>
                 <p>{item.subtitle}</p>
               </div>
+              {selected ? (
+                <span className="pill pill-sage">
+                  <Check size={12} /> Active
+                </span>
+              ) : (
+                <span className="pill">{item.badge}</span>
+              )}
             </button>
           );
         })}

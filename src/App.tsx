@@ -46,7 +46,9 @@ import {
   getActivePlayer,
   getBestClothingTier,
   getGoalProgress,
+  getShortestRingPath,
   getSmartAlerts,
+  isRentOfficeOpen,
   leaveLocation,
   moveAndEnterLocation,
   type ActionResult,
@@ -73,8 +75,10 @@ export function App() {
   const [statusMessage, setStatusMessage] = useState('Welcome to the Fast Lane! Tap any building to begin.');
   const [drawerTab, setDrawerTab] = useState<'goals' | 'inventory' | 'log' | null>(null);
   const [saveBadge, setSaveBadge] = useState<string | null>(null);
+  const [walkingLoc, setWalkingLoc] = useState<LocationId | null>(null);
 
   const recordedWinRef = useRef<Set<string>>(new Set());
+  const walkTimerRef = useRef<number | null>(null);
 
   // 1. Auth & Private Allowlist Gate
   useEffect(() => {
@@ -373,19 +377,54 @@ export function App() {
   const wearingBarrel = getBestClothingTier(activePlayer) === 'none';
 
   const handleSelectLocation = (locId: LocationId) => {
-    if (!isMyTurn) return;
+    if (!isMyTurn || walkingLoc) return;
     soundEngine.unlock();
-    const res = moveAndEnterLocation(gameState, locId);
-    if (res.sfx) soundEngine.playSfx(res.sfx);
-    if (res.ok) {
-      setInteriorSpeech(res.message);
-      if (res.voiceQuote) {
-        soundEngine.speak(res.voiceQuote, ed.locations[locId].clerkVoice);
-      }
-      commitState(res.state, res.message);
-    } else {
+
+    // Quick-reject closed rent office or wrong apartment without wasting walk animation
+    if (
+      (locId === 'rent_office' && !isRentOfficeOpen(gameState, activePlayer)) ||
+      (locId === 'low_cost_housing' && activePlayer.apartment !== 'low_cost') ||
+      (locId === 'security_apts' && activePlayer.apartment !== 'security')
+    ) {
+      const res = moveAndEnterLocation(gameState, locId);
+      if (res.sfx) soundEngine.playSfx(res.sfx);
       setStatusMessage(res.message);
+      return;
     }
+
+    const commitArrival = () => {
+      setWalkingLoc(null);
+      const res = moveAndEnterLocation(gameState, locId);
+      if (res.sfx) soundEngine.playSfx(res.sfx);
+      if (res.ok) {
+        setInteriorSpeech(res.message);
+        if (res.voiceQuote) {
+          soundEngine.speak(res.voiceQuote, ed.locations[locId].clerkVoice);
+        }
+        commitState(res.state, res.message);
+      } else {
+        setStatusMessage(res.message);
+      }
+    };
+
+    const path = getShortestRingPath(activePlayer.location, locId);
+    if (path.length <= 1 || activePlayer.location === locId) {
+      commitArrival();
+      return;
+    }
+
+    let stepIdx = 0;
+    const stepNext = () => {
+      setWalkingLoc(path[stepIdx]);
+      soundEngine.playSfx('footstep');
+      stepIdx += 1;
+      if (stepIdx >= path.length) {
+        walkTimerRef.current = window.setTimeout(commitArrival, 120);
+      } else {
+        walkTimerRef.current = window.setTimeout(stepNext, 110);
+      }
+    };
+    stepNext();
   };
 
   const handleBuildingAction = (res: ActionResult) => {
@@ -426,6 +465,8 @@ export function App() {
               className="btn btn-outline btn-sm"
               onClick={() => {
                 soundEngine.stopVoice();
+                if (walkTimerRef.current) window.clearTimeout(walkTimerRef.current);
+                setWalkingLoc(null);
                 setGameState(null);
                 setActiveRoomId(null);
               }}
@@ -445,7 +486,7 @@ export function App() {
               alt={activePlayer.name}
             />
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.94rem', lineHeight: 1.15 }}>
+              <div style={{ fontWeight: 800, fontSize: '0.9rem', lineHeight: 1.15 }}>
                 {activePlayer.name}
                 {gameState.mode === 'online' && (
                   <span className={`pill ${isMyTurn ? 'pill-sage' : 'pill-amber'}`} style={{ marginLeft: 6 }}>
@@ -453,7 +494,7 @@ export function App() {
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--ink-soft)' }}>
+              <div style={{ fontSize: '0.73rem', color: 'var(--ink-soft)' }}>
                 {activePlayer.job ? `${activePlayer.job.title} ($${activePlayer.job.wage}/hr)` : 'Unemployed'}
               </div>
             </div>
@@ -493,7 +534,8 @@ export function App() {
       <main className="game-main">
         <GameBoard
           state={gameState}
-          canAct={isMyTurn && !activePlayer.insideLocation && !topModal}
+          canAct={isMyTurn && !activePlayer.insideLocation && !topModal && !walkingLoc}
+          walkingLoc={walkingLoc}
           statusMessage={statusMessage}
           onSelectLocation={handleSelectLocation}
           onEndTurn={handleEndTurn}

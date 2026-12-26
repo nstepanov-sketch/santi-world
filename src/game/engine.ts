@@ -88,6 +88,22 @@ export function getTravelHours(from: LocationId, to: LocationId): number {
   return Math.round(steps * 0.75 * 2) / 2;
 }
 
+export function getShortestRingPath(from: LocationId, to: LocationId): LocationId[] {
+  if (from === to) return [to];
+  const n = LOCATION_ORDER.length;
+  const start = LOCATION_ORDER.indexOf(from);
+  const end = LOCATION_ORDER.indexOf(to);
+  const cwDist = (end - start + n) % n;
+  const ccwDist = (start - end + n) % n;
+  const step = cwDist <= ccwDist ? 1 : -1;
+  const steps = Math.min(cwDist, ccwDist);
+  const path: LocationId[] = [];
+  for (let i = 1; i <= steps; i++) {
+    path.push(LOCATION_ORDER[(start + step * i + n) % n]);
+  }
+  return path;
+}
+
 export function getBestClothingTier(player: PlayerState): ClothingTier {
   if (player.clothes.business > 0) return 'business';
   if (player.clothes.dress > 0) return 'dress';
@@ -567,6 +583,108 @@ export function workShift(state: GameState, shifts = 1): ActionResult {
   pushLog(next, player.name, msg);
   next.updatedAt = new Date().toISOString();
   return { state: next, ok: true, message: msg, sfx: 'work' };
+}
+
+export interface JobHireAssessment {
+  chance: number; // 0..100
+  isCurrent: boolean;
+  isRaise: boolean;
+  offeredWage: number;
+  reasons: string[];
+  uniformWarning: boolean;
+}
+
+export function getJobHireChance(
+  state: GameState,
+  player: PlayerState,
+  def: JobDefinition
+): JobHireAssessment {
+  const ed = EDITIONS[state.edition];
+  const offeredWage = getAdjustedPrice(def.baseWage, state.economyReading);
+  const isCurrent = player.job?.id === def.id;
+  const uniformWarning = !meetsUniformRequirement(player, def.uniform);
+
+  if (isCurrent && player.job) {
+    if (offeredWage <= player.job.wage) {
+      return {
+        chance: 0,
+        isCurrent: true,
+        isRaise: false,
+        offeredWage,
+        reasons: [`Already making $${player.job.wage}/hr`],
+        uniformWarning,
+      };
+    }
+    const reqDepForRaise = def.reqDependability + 5 * player.job.raisesTaken;
+    if (player.dependability < reqDepForRaise) {
+      return {
+        chance: 0,
+        isCurrent: true,
+        isRaise: true,
+        offeredWage,
+        reasons: [`Need ${reqDepForRaise} Dep for raise`],
+        uniformWarning,
+      };
+    }
+    return {
+      chance: 100,
+      isCurrent: true,
+      isRaise: true,
+      offeredWage,
+      reasons: [],
+      uniformWarning,
+    };
+  }
+
+  const reasons: string[] = [];
+  const missingDegrees = def.reqDegrees.filter((d) => !player.degrees.includes(d));
+  if (missingDegrees.length > 0) {
+    reasons.push(`Need ${missingDegrees.map((d) => ed.degrees[d].shortName).join(' + ')}`);
+  }
+  if (!def.alwaysAccept && player.experience < def.reqExperience) {
+    reasons.push(`Need ${def.reqExperience} Exp (${player.experience})`);
+  }
+  if (!def.alwaysAccept && player.dependability < def.reqDependability) {
+    reasons.push(`Need ${def.reqDependability} Dep (${player.dependability})`);
+  }
+  if (!def.alwaysAccept && player.turnedDownJobsThisTurn.includes(def.id)) {
+    reasons.push('Turned down this week');
+  }
+
+  if (reasons.length > 0) {
+    return {
+      chance: 0,
+      isCurrent: false,
+      isRaise: false,
+      offeredWage,
+      reasons,
+      uniformWarning,
+    };
+  }
+
+  if (def.alwaysAccept) {
+    return {
+      chance: 100,
+      isCurrent: false,
+      isRaise: false,
+      offeredWage,
+      reasons: [],
+      uniformWarning,
+    };
+  }
+
+  const luck = Math.min(
+    100,
+    Math.round(30 + (10 + player.dependability + player.experience + 8 * player.degrees.length) / 3)
+  );
+  return {
+    chance: luck,
+    isCurrent: false,
+    isRaise: false,
+    offeredWage,
+    reasons: [],
+    uniformWarning,
+  };
 }
 
 export function applyForJob(state: GameState, jobId: string): ActionResult {

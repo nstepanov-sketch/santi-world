@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Briefcase,
@@ -31,6 +31,7 @@ import {
   getAdjustedPrice,
   getAvailableDegrees,
   getBestClothingTier,
+  getJobHireChance,
   getLessonsRequiredForDegree,
   getPawnOffer,
   hasDurable,
@@ -47,7 +48,8 @@ import {
   workShift,
   type ActionResult,
 } from '../game/engine';
-import type { DurableId, GameState, LocationId, StockId } from '../game/types';
+import type { DurableId, GameState, JobDefinition, LocationId, StockId } from '../game/types';
+import { BuildingIcon } from './BuildingIcon';
 import { TownClock } from './TownClock';
 
 interface BuildingInteriorModalProps {
@@ -59,13 +61,13 @@ interface BuildingInteriorModalProps {
 
 const Sparkline: React.FC<{ values: number[]; color: string }> = ({ values, color }) => {
   if (values.length < 2) {
-    return <span style={{ fontSize: '0.72rem', color: 'var(--ink-soft)' }}>Steady</span>;
+    return <span style={{ fontSize: '0.7rem', color: 'var(--ink-soft)' }}>Flat</span>;
   }
   const min = Math.min(...values);
   const max = Math.max(...values);
   const range = Math.max(1, max - min);
-  const w = 88;
-  const h = 26;
+  const w = 68;
+  const h = 22;
   const pts = values
     .map((v, i) => {
       const x = (i / (values.length - 1)) * w;
@@ -75,7 +77,7 @@ const Sparkline: React.FC<{ values: number[]; color: string }> = ({ values, colo
     .join(' ');
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-      <polyline fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" points={pts} />
+      <polyline fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" points={pts} />
     </svg>
   );
 };
@@ -92,14 +94,32 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
 
   const [speech, setSpeech] = useState(initialSpeech);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [brokerOpen, setBrokerOpen] = useState(false);
+
+  // Employment 3-tab state (Default: By Location!)
+  const [empTab, setEmpTab] = useState<'location' | 'eligible' | 'pay'>('location');
+  const [selectedWorkplace, setSelectedWorkplace] = useState<LocationId | null>(null);
+
+  // Bank 3-tab state (Savings, Broker, Loans)
+  const [bankTab, setBankTab] = useState<'savings' | 'broker' | 'loans'>('savings');
+  const [brokerUnlocked, setBrokerUnlocked] = useState(false);
+
+  // University 2-tab state
+  const [uniTab, setUniTab] = useState<'available' | 'all'>('available');
+
+  // Pawn 3-tab state
   const [pawnTab, setPawnTab] = useState<'pawn' | 'redeem' | 'buy'>('pawn');
-  const [jobLocFilter, setJobLocFilter] = useState<LocationId | 'all'>('all');
+
+  useEffect(() => {
+    setBrokerUnlocked(false);
+    setBankTab('savings');
+    setEmpTab('location');
+    setSelectedWorkplace(null);
+    setUniTab('available');
+  }, [player.location]);
 
   useEffect(() => {
     setSpeech(initialSpeech);
-    setBrokerOpen(false);
-  }, [player.location, initialSpeech]);
+  }, [initialSpeech]);
 
   useEffect(() => {
     soundEngine.setSpeakingListener(setIsSpeaking);
@@ -121,30 +141,48 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
   const uniformOk = worksHere ? meetsUniformRequirement(player, player.job!.uniform) : true;
   const maxShiftsLeft = Math.ceil(player.hoursRemaining / 6);
 
+  // Precompute job assessments for Employment Office
+  const jobAssessments = useMemo(() => {
+    return ed.jobs.map((job) => ({
+      job,
+      assess: getJobHireChance(state, player, job),
+    }));
+  }, [ed.jobs, state, player]);
+
+  const workplaces = useMemo(() => {
+    const ids = Array.from(new Set(ed.jobs.map((j) => j.locationId)));
+    return ids.map((locId) => {
+      const jobsAtLoc = jobAssessments.filter((x) => x.job.locationId === locId);
+      const eligibleCount = jobsAtLoc.filter((x) => x.assess.chance > 0).length;
+      const minWage = Math.min(...jobsAtLoc.map((x) => x.assess.offeredWage));
+      const maxWage = Math.max(...jobsAtLoc.map((x) => x.assess.offeredWage));
+      const hasCurrentJob = player.job?.locationId === locId;
+      return { locId, jobsAtLoc, eligibleCount, minWage, maxWage, hasCurrentJob };
+    });
+  }, [ed.jobs, jobAssessments, player.job]);
+
   const renderWorkBanner = () => {
     if (!worksHere || !player.job) return null;
     return (
       <div className="work-banner">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: 'var(--teal-dark)' }}>
-            <Briefcase size={16} /> Your Workplace: {player.job.title}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800, fontSize: '0.86rem', color: 'var(--teal-dark)' }}>
+            <Briefcase size={14} /> {player.job.title} • <span className="mono">${player.job.wage}/hr</span>
           </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginTop: 2 }}>
-            Pay: <strong className="mono">${player.job.wage}/hr</strong> (~${player.job.wage * 8}/shift) • Uniform:{' '}
-            <strong>{player.job.uniform}</strong>
-            {!uniformOk && (
-              <span style={{ color: 'var(--crimson)', fontWeight: 800 }}> — Wrong outfit!</span>
-            )}
-          </div>
+          {!uniformOk && (
+            <div style={{ fontSize: '0.75rem', color: 'var(--crimson)', fontWeight: 700 }}>
+              Need {player.job.uniform} clothes to work!
+            </div>
+          )}
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 6 }}>
           <button
             type="button"
             className="btn btn-primary btn-sm"
             disabled={player.hoursRemaining <= 0 || !uniformOk}
             onClick={() => run(workShift(state, 1))}
           >
-            Work 1 Shift (6h)
+            Work (6h)
           </button>
           {state.rules.fastLanePlus && maxShiftsLeft > 1 && (
             <button
@@ -161,49 +199,242 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
     );
   };
 
+  const renderJobRow = (job: JobDefinition, showWorkplace: boolean) => {
+    const assess = getJobHireChance(state, player, job);
+    const isZero = assess.chance === 0 && !assess.isCurrent;
+    const canApply = player.hoursRemaining >= 1 && !(assess.isCurrent && !assess.isRaise);
+
+    return (
+      <div
+        key={job.id}
+        className={`ledger-row ${assess.chance > 0 ? 'is-highlight' : isZero ? 'is-zero' : ''}`}
+      >
+        <div className="ledger-main">
+          <div className="ledger-title">
+            <span>{job.title}</span>
+            <span className="pill pill-sage mono">${assess.offeredWage}/hr</span>
+            {assess.isCurrent && !assess.isRaise ? (
+              <span className="pill pill-teal">Your Job</span>
+            ) : assess.chance === 0 ? (
+              <span className="pill pill-red-solid mono">0% Chance</span>
+            ) : assess.chance === 100 ? (
+              <span className="pill pill-sage mono">
+                {assess.isRaise ? '100% Raise' : '100% Hire'}
+              </span>
+            ) : (
+              <span className={`pill mono ${assess.chance >= 65 ? 'pill-teal' : 'pill-amber'}`}>
+                {assess.chance}% Chance
+              </span>
+            )}
+          </div>
+
+          <div className="ledger-sub">
+            {showWorkplace && <strong>{ed.locations[job.locationId].shortName} • </strong>}
+            {assess.chance === 0 && assess.reasons.length > 0 ? (
+              <span style={{ color: 'var(--crimson)', fontWeight: 700 }}>
+                {assess.reasons.join(' • ')}
+              </span>
+            ) : (
+              <>
+                Uniform: {job.uniform}
+                {assess.uniformWarning && (
+                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}> (need clothes)</span>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="ledger-actions">
+          <button
+            type="button"
+            className={`btn btn-xs ${
+              assess.isCurrent && !assess.isRaise
+                ? 'btn-outline'
+                : assess.chance === 0
+                ? 'btn-danger-outline'
+                : assess.isRaise
+                ? 'btn-amber'
+                : 'btn-primary'
+            }`}
+            disabled={!canApply}
+            onClick={() => run(applyForJob(state, job.id))}
+          >
+            {assess.isCurrent && !assess.isRaise
+              ? 'Current'
+              : assess.isRaise
+              ? 'Raise 4h'
+              : 'Apply 4h'}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderContent = () => {
     switch (player.location) {
+      case 'employment_office': {
+        const eligibleJobs = [...jobAssessments]
+          .filter((x) => x.assess.chance > 0)
+          .sort((a, b) => b.assess.offeredWage - a.assess.offeredWage);
+
+        const byPayJobs = [...jobAssessments].sort(
+          (a, b) => b.assess.offeredWage - a.assess.offeredWage || b.assess.chance - a.assess.chance
+        );
+
+        const activeWorkplace = selectedWorkplace
+          ? workplaces.find((w) => w.locId === selectedWorkplace) || null
+          : null;
+
+        return (
+          <>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
+              <span className="pill mono">Exp {player.experience}</span>
+              <span className="pill mono">Dep {player.dependability}</span>
+              <span className="pill mono">{player.degrees.length} Deg</span>
+              <span className="pill">Outfit: {getBestClothingTier(player)}</span>
+            </div>
+
+            <div className="tab-bar" style={{ marginBottom: 2 }}>
+              <button
+                type="button"
+                className={`tab-btn ${empTab === 'location' ? 'active' : ''}`}
+                onClick={() => setEmpTab('location')}
+              >
+                By Location
+              </button>
+              <button
+                type="button"
+                className={`tab-btn ${empTab === 'eligible' ? 'active' : ''}`}
+                onClick={() => setEmpTab('eligible')}
+              >
+                Eligible ({eligibleJobs.length})
+              </button>
+              <button
+                type="button"
+                className={`tab-btn ${empTab === 'pay' ? 'active' : ''}`}
+                onClick={() => setEmpTab('pay')}
+              >
+                By Pay
+              </button>
+            </div>
+
+            {empTab === 'location' && !activeWorkplace && (
+              <div className="workplace-picker-grid">
+                {workplaces.map((wp) => {
+                  const wpLoc = ed.locations[wp.locId];
+                  return (
+                    <button
+                      key={wp.locId}
+                      type="button"
+                      className={`workplace-card ${wp.hasCurrentJob ? 'is-current-job' : wp.eligibleCount > 0 ? 'has-openings' : ''}`}
+                      onClick={() => setSelectedWorkplace(wp.locId)}
+                    >
+                      <BuildingIcon locationId={wp.locId} size={30} />
+                      <div className="workplace-card-name">{wpLoc.shortName}</div>
+                      <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--ink-soft)' }}>
+                        ${wp.minWage}–${wp.maxWage}/hr
+                      </div>
+                      {wp.eligibleCount > 0 ? (
+                        <span className="pill pill-sage">
+                          {wp.hasCurrentJob ? `★ ${wp.eligibleCount} open` : `${wp.eligibleCount} eligible`}
+                        </span>
+                      ) : wp.hasCurrentJob ? (
+                        <span className="pill pill-teal">★ Your Job</span>
+                      ) : (
+                        <span className="pill pill-crimson">0% match</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {empTab === 'location' && activeWorkplace && (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-xs"
+                    onClick={() => setSelectedWorkplace(null)}
+                  >
+                    <ArrowLeft size={13} /> All 9 Locations
+                  </button>
+                  <strong style={{ fontSize: '0.88rem' }}>
+                    {ed.locations[activeWorkplace.locId].name}
+                  </strong>
+                </div>
+                <div className="ledger-list">
+                  {activeWorkplace.jobsAtLoc.map(({ job }) => renderJobRow(job, false))}
+                </div>
+              </>
+            )}
+
+            {empTab === 'eligible' && (
+              eligibleJobs.length === 0 ? (
+                <div className="alert-banner alert-warn">
+                  No jobs have a hire chance right now (you may have already been turned down this week). Check back next week!
+                </div>
+              ) : (
+                <div className="ledger-list">
+                  {eligibleJobs.map(({ job }) => renderJobRow(job, true))}
+                </div>
+              )
+            )}
+
+            {empTab === 'pay' && (
+              <div className="ledger-list">
+                {byPayJobs.map(({ job }) => renderJobRow(job, true))}
+              </div>
+            )}
+          </>
+        );
+      }
+
       case 'low_cost_housing':
       case 'security_apts': {
         const isSec = player.apartment === 'security';
         const uniqueDurables = Array.from(new Set(player.durables.map((d) => d.id)));
         return (
           <>
-            <div className="side-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
-                  <Home size={17} /> {loc.name}
-                  {isSec && (
-                    <span className="pill pill-sage">
-                      <Shield size={12} /> Burglar-Proof
-                    </span>
-                  )}
+            <div className="ledger-list">
+              <div className="ledger-row is-highlight">
+                <div className="ledger-main">
+                  <div className="ledger-title">
+                    <Home size={15} /> {loc.name}
+                    {isSec && (
+                      <span className="pill pill-sage">
+                        <Shield size={11} /> Safe
+                      </span>
+                    )}
+                  </div>
+                  <div className="ledger-sub">
+                    Relaxation <strong className="mono">{player.relaxation}/50</strong> • Rent{' '}
+                    <strong className="mono">${player.lockedRent}/mo</strong>
+                    {hasDurable(player, 'hot_tub') && ' • Hot Tub locks decay'}
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', marginTop: 4 }}>
-                  Relaxation: <strong className="mono">{player.relaxation}/50</strong> • Locked Rent:{' '}
-                  <strong className="mono">${player.lockedRent}/mo</strong>
-                  {hasDurable(player, 'hot_tub') && ' • Hot Tub prevents decay!'}
-                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={player.hoursRemaining < 1}
+                  onClick={() => run(relaxAtHome(state))}
+                >
+                  <Sparkles size={14} /> Relax (6h)
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={player.hoursRemaining < 1}
-                onClick={() => run(relaxAtHome(state))}
-              >
-                <Sparkles size={16} /> Relax at Home (6h)
-              </button>
             </div>
 
-            <div className="side-card">
-              <h3 style={{ marginBottom: 8 }}>Your Apartment Furnishings ({player.durables.length})</h3>
+            <div className="side-card" style={{ padding: '10px 12px' }}>
+              <div style={{ fontWeight: 800, fontSize: '0.82rem', marginBottom: 6 }}>
+                Your Appliances ({player.durables.length})
+              </div>
               {uniqueDurables.length === 0 ? (
-                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--ink-soft)' }}>
-                  Just a cozy chair and big dreams! Appliances bought at {ed.locations.socket_city.shortName} or{' '}
-                  {ed.locations.zmart.shortName} will appear here.
-                </p>
+                <div style={{ fontSize: '0.78rem', color: 'var(--ink-soft)' }}>
+                  None yet — appliances from {ed.locations.socket_city.shortName} or {ed.locations.zmart.shortName} appear here.
+                </div>
               ) : (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                   {uniqueDurables.map((id) => (
                     <span key={id} className="pill pill-amber">
                       ✓ {ed.durables[id].name}
@@ -227,34 +458,28 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
             : ed.qtClothingItems;
 
         return (
-          <div className="shop-grid">
+          <div className="ledger-list">
             {items.map((item) => {
               const price = item.fixedPrice ? item.basePrice : getAdjustedPrice(item.basePrice, state.economyReading);
               const cantAfford = player.cash < price || (item.category === 'newspaper' && player.hoursRemaining < 1);
               return (
-                <div key={item.id} className="shop-item-card">
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                      <strong style={{ fontSize: '0.94rem' }}>{item.name}</strong>
-                      <span className="pill pill-amber mono">${price}</span>
+                <div key={item.id} className="ledger-row">
+                  <div className="ledger-main">
+                    <div className="ledger-title">
+                      <span>{item.name}</span>
+                      {item.happiness > 0 && <span className="pill pill-sage">+{item.happiness} Hap</span>}
                     </div>
-                    <p style={{ margin: '6px 0 0', fontSize: '0.79rem', color: 'var(--ink-muted)', lineHeight: 1.4 }}>
-                      {item.description}
-                    </p>
+                    <div className="ledger-sub">{item.description}</div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                    {item.happiness > 0 ? (
-                      <span className="pill pill-sage">+{item.happiness} Hap</span>
-                    ) : (
-                      <span />
-                    )}
+                  <div className="ledger-actions">
+                    <span className="pill pill-amber mono">${price}</span>
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-primary btn-xs"
                       disabled={cantAfford}
                       onClick={() => run(buyStoreItem(state, item))}
                     >
-                      <ShoppingBag size={14} /> {item.category === 'newspaper' ? 'Read (1h)' : 'Buy'}
+                      <ShoppingBag size={12} /> {item.category === 'newspaper' ? '1h' : 'Buy'}
                     </button>
                   </div>
                 </div>
@@ -269,31 +494,29 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
           (id) => typeof ed.durables[id].socketPrice === 'number'
         );
         return (
-          <div className="shop-grid">
+          <div className="ledger-list">
             {durableIds.map((id) => {
               const d = ed.durables[id];
               const price = getAdjustedPrice(d.socketPrice!, state.economyReading);
               const owned = hasDurable(player, id);
               return (
-                <div key={id} className="shop-item-card">
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                      <strong style={{ fontSize: '0.94rem' }}>{d.name}</strong>
-                      <span className="pill pill-amber mono">${price}</span>
+                <div key={id} className={`ledger-row ${owned ? 'is-highlight' : ''}`}>
+                  <div className="ledger-main">
+                    <div className="ledger-title">
+                      <span>{d.name}</span>
+                      {owned ? (
+                        <span className="pill pill-teal">Owned ✓</span>
+                      ) : (
+                        <span className="pill pill-sage">+{d.socketHappiness || 0} Hap</span>
+                      )}
                     </div>
-                    <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--ink-muted)', lineHeight: 1.4 }}>
-                      {d.description}
-                    </p>
+                    <div className="ledger-sub">{d.description}</div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    {owned ? (
-                      <span className="pill pill-teal">Owned ✓</span>
-                    ) : (
-                      <span className="pill pill-sage">+{d.socketHappiness || 0} Hap</span>
-                    )}
+                  <div className="ledger-actions">
+                    <span className="pill pill-amber mono">${price}</span>
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-primary btn-xs"
                       disabled={player.cash < price}
                       onClick={() => run(buyDurable(state, id, 'socket_city'))}
                     >
@@ -309,88 +532,71 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
 
       case 'zmart': {
         return (
-          <>
-            <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-              <strong>This Week&apos;s 6 Rotating Deals</strong> — inventory refreshes every turn!
-            </div>
-            <div className="shop-grid">
-              {player.zmartInventory.map((token) => {
-                if (token.startsWith('dur:')) {
-                  const id = token.slice(4) as DurableId;
-                  const d = ed.durables[id];
-                  const price = getAdjustedPrice(d.zmartPrice!, state.economyReading);
-                  const owned = hasDurable(player, id);
-                  const savings =
-                    d.socketPrice && d.zmartPrice
-                      ? Math.round(((d.socketPrice - d.zmartPrice) / d.socketPrice) * 100)
-                      : null;
-                  return (
-                    <div key={token} className="shop-item-card">
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                          <strong>{d.name}</strong>
-                          <span className="pill pill-amber mono">${price}</span>
-                        </div>
-                        <p style={{ margin: '5px 0 0', fontSize: '0.78rem', color: 'var(--ink-muted)', lineHeight: 1.4 }}>
-                          {d.description}
-                        </p>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', gap: 4 }}>
-                          {owned && <span className="pill pill-teal">Owned</span>}
-                          {savings !== null && savings > 0 && (
-                            <span className="pill pill-sage">Save {savings}%</span>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={player.cash < price}
-                          onClick={() => run(buyDurable(state, id, 'zmart'))}
-                        >
-                          Buy
-                        </button>
-                      </div>
-                    </div>
-                  );
-                }
-
-                const extra = ed.zmartExtraItems.find((i) => i.id === token);
-                if (!extra) return null;
-                const price = getAdjustedPrice(extra.basePrice, state.economyReading);
+          <div className="ledger-list">
+            {player.zmartInventory.map((token) => {
+              if (token.startsWith('dur:')) {
+                const id = token.slice(4) as DurableId;
+                const d = ed.durables[id];
+                const price = getAdjustedPrice(d.zmartPrice!, state.economyReading);
+                const owned = hasDurable(player, id);
+                const savings =
+                  d.socketPrice && d.zmartPrice
+                    ? Math.round(((d.socketPrice - d.zmartPrice) / d.socketPrice) * 100)
+                    : null;
                 return (
-                  <div key={token} className="shop-item-card">
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                        <strong>{extra.name}</strong>
-                        <span className="pill pill-amber mono">${price}</span>
+                  <div key={token} className="ledger-row">
+                    <div className="ledger-main">
+                      <div className="ledger-title">
+                        <span>{d.name}</span>
+                        {owned && <span className="pill pill-teal">Owned</span>}
+                        {savings !== null && savings > 0 && (
+                          <span className="pill pill-sage">-{savings}%</span>
+                        )}
                       </div>
-                      <p style={{ margin: '5px 0 0', fontSize: '0.78rem', color: 'var(--ink-muted)', lineHeight: 1.4 }}>
-                        {extra.description}
-                      </p>
+                      <div className="ledger-sub">{d.description}</div>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      {extra.happiness > 0 ? (
-                        <span className="pill pill-sage">+{extra.happiness} Hap</span>
-                      ) : extra.happiness < 0 ? (
-                        <span className="pill pill-crimson">Trap! {extra.happiness} Hap</span>
-                      ) : (
-                        <span className="pill">Discount</span>
-                      )}
+                    <div className="ledger-actions">
+                      <span className="pill pill-amber mono">${price}</span>
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className="btn btn-primary btn-xs"
                         disabled={player.cash < price}
-                        onClick={() => run(buyStoreItem(state, extra))}
+                        onClick={() => run(buyDurable(state, id, 'zmart'))}
                       >
                         Buy
                       </button>
                     </div>
                   </div>
                 );
-              })}
-            </div>
-          </>
+              }
+              const extra = ed.zmartExtraItems.find((i) => i.id === token);
+              if (!extra) return null;
+              const price = getAdjustedPrice(extra.basePrice, state.economyReading);
+              return (
+                <div key={token} className={`ledger-row ${extra.happiness < 0 ? 'is-zero' : ''}`}>
+                  <div className="ledger-main">
+                    <div className="ledger-title">
+                      <span>{extra.name}</span>
+                      {extra.happiness > 0 && <span className="pill pill-sage">+{extra.happiness} Hap</span>}
+                      {extra.happiness < 0 && <span className="pill pill-crimson">Junk {extra.happiness} Hap</span>}
+                    </div>
+                    <div className="ledger-sub">{extra.description}</div>
+                  </div>
+                  <div className="ledger-actions">
+                    <span className="pill pill-amber mono">${price}</span>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-xs"
+                      disabled={player.cash < price}
+                      onClick={() => run(buyStoreItem(state, extra))}
+                    >
+                      Buy
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         );
       }
 
@@ -398,22 +604,21 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
         const fee = getAdjustedPrice(BASE_ENROLLMENT_FEE, state.economyReading);
         const lessonsReq = getLessonsRequiredForDegree(player);
         const available = getAvailableDegrees(state, player);
+        const visibleDegrees = uniTab === 'available' ? available : ed.degreeOrder;
+
         return (
           <>
-            <div className="side-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontWeight: 800 }}>
-                  <GraduationCap size={16} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 5 }} />
-                  Tuition Credits: <span className="mono">{player.enrolledCredits}</span> • Lessons per Degree:{' '}
-                  <span className="mono">{lessonsReq}</span>
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--ink-soft)', marginTop: 2 }}>
-                  Each degree grants +5 Happiness, +5 Dependability, and raises Max Career Stats by +5.
-                </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                <span className="pill pill-teal mono">
+                  <GraduationCap size={12} /> {player.degrees.length}/11
+                </span>
+                <span className="pill mono">{lessonsReq} lessons/deg</span>
+                <span className="pill mono">Credits: {player.enrolledCredits}</span>
               </div>
               <button
                 type="button"
-                className="btn btn-amber btn-sm"
+                className="btn btn-amber btn-xs"
                 disabled={player.cash < fee}
                 onClick={() => run(enrollCourse(state))}
               >
@@ -421,8 +626,17 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
               </button>
             </div>
 
-            <div className="shop-grid">
-              {ed.degreeOrder.map((degId) => {
+            <div className="tab-bar" style={{ marginBottom: 2 }}>
+              <button type="button" className={`tab-btn ${uniTab === 'available' ? 'active' : ''}`} onClick={() => setUniTab('available')}>
+                Open Courses ({available.length})
+              </button>
+              <button type="button" className={`tab-btn ${uniTab === 'all' ? 'active' : ''}`} onClick={() => setUniTab('all')}>
+                All 11 Degrees
+              </button>
+            </div>
+
+            <div className="ledger-list">
+              {visibleDegrees.map((degId) => {
                 const def = ed.degrees[degId];
                 const completed = player.degrees.includes(degId);
                 const isAvail = available.includes(degId);
@@ -431,56 +645,33 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
                 const needsFee = !isEnrolledHere && player.enrolledCredits <= 0;
 
                 return (
-                  <div
-                    key={degId}
-                    className="shop-item-card"
-                    style={{
-                      opacity: completed || isAvail ? 1 : 0.56,
-                      borderColor: completed ? 'var(--sage)' : isEnrolledHere ? 'var(--teal)' : undefined,
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                        <strong style={{ fontSize: '0.92rem' }}>{def.name}</strong>
+                  <div key={degId} className={`ledger-row ${completed || isEnrolledHere ? 'is-highlight' : !isAvail ? 'is-zero' : ''}`}>
+                    <div className="ledger-main">
+                      <div className="ledger-title">
+                        <span>{def.name}</span>
                         {completed ? (
                           <span className="pill pill-sage">
-                            <CheckCircle2 size={12} /> Earned
+                            <CheckCircle2 size={11} /> Earned
                           </span>
                         ) : isEnrolledHere ? (
                           <span className="pill pill-teal mono">
                             {lessonsDone}/{lessonsReq}
                           </span>
                         ) : !isAvail ? (
-                          <span className="pill">Needs {ed.degrees[def.prerequisite!].shortName}</span>
-                        ) : (
-                          <span className="pill pill-amber">Open</span>
-                        )}
+                          <span className="pill pill-crimson">Needs {ed.degrees[def.prerequisite!].shortName}</span>
+                        ) : null}
                       </div>
-                      <p style={{ margin: '6px 0 0', fontSize: '0.76rem', color: 'var(--ink-muted)', lineHeight: 1.38 }}>
-                        {def.description}
-                      </p>
-                      {isEnrolledHere && (
-                        <div className="goal-track" style={{ marginTop: 8 }}>
-                          <div
-                            className="goal-fill"
-                            style={{ width: `${(lessonsDone / lessonsReq) * 100}%`, background: 'var(--teal)' }}
-                          />
-                        </div>
-                      )}
+                      <div className="ledger-sub">{def.description}</div>
                     </div>
 
                     {isAvail && !completed && (
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className="btn btn-primary btn-xs"
                         disabled={player.hoursRemaining < 1 || (needsFee && player.cash < fee)}
                         onClick={() => run(studyDegree(state, degId))}
                       >
-                        {isEnrolledHere
-                          ? `Study Lesson (6h)`
-                          : needsFee
-                          ? `Enroll ($${fee}) & Study (6h)`
-                          : `Start Course (6h)`}
+                        {isEnrolledHere ? 'Study 6h' : needsFee ? `$${fee} + 6h` : 'Start 6h'}
                       </button>
                     )}
                   </div>
@@ -491,289 +682,172 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
         );
       }
 
-      case 'employment_office': {
-        const workplaces = Array.from(new Set(ed.jobs.map((j) => j.locationId)));
-        const filteredJobs =
-          jobLocFilter === 'all' ? ed.jobs : ed.jobs.filter((j) => j.locationId === jobLocFilter);
-
+      case 'bank': {
         return (
           <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                Your Stats: <strong className="mono">{player.experience} Exp</strong> •{' '}
-                <strong className="mono">{player.dependability} Dep</strong> •{' '}
-                <strong className="mono">{player.degrees.length} Degrees</strong> • Outfit:{' '}
-                <strong>{getBestClothingTier(player)}</strong>
-              </div>
-              <select
-                className="input"
-                style={{ width: 'auto', padding: '6px 10px', fontSize: '0.82rem' }}
-                value={jobLocFilter}
-                onChange={(e) => setJobLocFilter(e.target.value as LocationId | 'all')}
-              >
-                <option value="all">All Workplaces (39 Roles)</option>
-                {workplaces.map((w) => (
-                  <option key={w} value={w}>
-                    {ed.locations[w].name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="shop-grid">
-              {filteredJobs.map((job) => {
-                const wage = getAdjustedPrice(job.baseWage, state.economyReading);
-                const isCurrent = player.job?.id === job.id;
-                const canRaise = isCurrent && wage > player.job!.wage;
-                const missingDegs = job.reqDegrees.filter((d) => !player.degrees.includes(d));
-                const qualified =
-                  job.alwaysAccept ||
-                  (missingDegs.length === 0 &&
-                    player.experience >= job.reqExperience &&
-                    player.dependability >= job.reqDependability);
-
-                return (
-                  <div
-                    key={job.id}
-                    className="shop-item-card"
-                    style={{
-                      borderColor: isCurrent ? 'var(--teal)' : qualified ? 'rgba(46, 125, 79, 0.45)' : undefined,
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                        <strong style={{ fontSize: '0.9rem' }}>{job.title}</strong>
-                        <span className="pill pill-sage mono">${wage}/hr</span>
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--ink-soft)', marginTop: 2 }}>
-                        {ed.locations[job.locationId].shortName} • Uniform: {job.uniform}
-                      </div>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
-                        {job.alwaysAccept ? (
-                          <span className="pill pill-teal">Guaranteed Hire</span>
-                        ) : (
-                          <>
-                            <span className={`pill mono ${player.experience >= job.reqExperience ? 'pill-sage' : ''}`}>
-                              Exp {job.reqExperience}
-                            </span>
-                            <span className={`pill mono ${player.dependability >= job.reqDependability ? 'pill-sage' : ''}`}>
-                              Dep {job.reqDependability}
-                            </span>
-                            {job.reqDegrees.map((d) => (
-                              <span
-                                key={d}
-                                className={`pill ${player.degrees.includes(d) ? 'pill-sage' : 'pill-crimson'}`}
-                              >
-                                {ed.degrees[d].shortName}
-                              </span>
-                            ))}
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${isCurrent ? (canRaise ? 'btn-amber' : 'btn-outline') : qualified ? 'btn-primary' : 'btn-outline'}`}
-                      disabled={player.hoursRemaining < 1 || (isCurrent && !canRaise)}
-                      onClick={() => run(applyForJob(state, job.id))}
-                    >
-                      {isCurrent
-                        ? canRaise
-                          ? `Ask for Raise to $${wage} (4h)`
-                          : 'Current Job'
-                        : 'Apply (4h)'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        );
-      }
-
-      case 'bank': {
-        if (brokerOpen) {
-          return (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div>
-                  <strong style={{ fontSize: '1rem' }}>
-                    <TrendingUp size={16} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 5 }} />
-                    Stock Broker Desk
-                  </strong>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-soft)' }}>
-                    Trading costs 0 extra hours while at the desk. {ed.stocks.tbills.name} are 100% crash-proof &amp; burglar-proof ($3 sell fee).
-                  </div>
-                </div>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setBrokerOpen(false)}>
-                  <ArrowLeft size={14} /> Back to Teller
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {STOCK_ORDER.map((sId: StockId) => {
-                  const def = ed.stocks[sId];
-                  const st = state.stocks[sId];
-                  const owned = player.stocks[sId] || 0;
-                  const maxBuy = Math.floor(player.cash / st.price);
-                  const up = st.history.length >= 2 && st.price >= st.history[st.history.length - 2];
-
-                  return (
-                    <div
-                      key={sId}
-                      className="shop-item-card"
-                      style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}
-                    >
-                      <div style={{ minWidth: 145, flex: '1 1 150px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <strong>{def.name}</strong>
-                          <span className="pill mono">{def.ticker}</span>
-                        </div>
-                        <div className="mono" style={{ fontSize: '0.84rem', marginTop: 3 }}>
-                          <strong>${st.price}</strong>/sh • Own: <strong>{owned}</strong> ($
-                          {(owned * st.price).toLocaleString()})
-                        </div>
-                      </div>
-
-                      <Sparkline values={st.history} color={up ? '#2e7d4f' : '#b91c1c'} />
-
-                      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={maxBuy < 1}
-                          onClick={() => run(tradeStock(state, sId, 'buy', 1))}
-                        >
-                          Buy 1
-                        </button>
-                        {state.rules.fastLanePlus && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-outline btn-sm"
-                              disabled={maxBuy < 5}
-                              onClick={() => run(tradeStock(state, sId, 'buy', 5))}
-                            >
-                              +5
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-outline btn-sm"
-                              disabled={maxBuy < 1}
-                              onClick={() => run(tradeStock(state, sId, 'buy', maxBuy))}
-                            >
-                              Max
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="btn btn-amber btn-sm"
-                          disabled={owned < 1}
-                          onClick={() => run(tradeStock(state, sId, 'sell', 1))}
-                        >
-                          Sell 1
-                        </button>
-                        {state.rules.fastLanePlus && owned > 1 && (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => run(tradeStock(state, sId, 'sell', owned))}
-                          >
-                            Sell All
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          );
-        }
-
-        return (
-          <div className="shop-grid">
-            <div className="shop-item-card">
-              <div>
-                <strong>Savings Account</strong>
-                <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--teal)', marginTop: 4 }}>
-                  ${player.bankBalance.toLocaleString()}
-                </div>
-                <p style={{ fontSize: '0.78rem', color: 'var(--ink-soft)', margin: '4px 0 0' }}>
-                  Safe from {ed.banditName}, though Major Crashes can wipe bank savings.
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-primary btn-sm" disabled={player.cash < 100} onClick={() => run(bankDeposit(state, 100))}>
-                  Deposit $100
-                </button>
-                <button type="button" className="btn btn-outline btn-sm" disabled={player.cash <= 0} onClick={() => run(bankDeposit(state, player.cash))}>
-                  Deposit All
-                </button>
-                <button type="button" className="btn btn-amber btn-sm" disabled={player.bankBalance < 100} onClick={() => run(bankWithdraw(state, 100))}>
-                  Withdraw $100
-                </button>
-                <button type="button" className="btn btn-outline btn-sm" disabled={player.bankBalance <= 0} onClick={() => run(bankWithdraw(state, player.bankBalance))}>
-                  Withdraw All
-                </button>
-              </div>
-            </div>
-
-            <div className="shop-item-card">
-              <div>
-                <strong>Stock Market Broker</strong>
-                <p style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', margin: '6px 0 0', lineHeight: 1.45 }}>
-                  Buy low, sell high, or park wealth in crash-proof {ed.stocks.tbills.name}. Entering the broker desk costs 2 hours.
-                </p>
-              </div>
+            <div className="tab-bar" style={{ marginBottom: 2 }}>
+              <button type="button" className={`tab-btn ${bankTab === 'savings' ? 'active' : ''}`} onClick={() => setBankTab('savings')}>
+                Savings (${player.bankBalance.toLocaleString()})
+              </button>
               <button
                 type="button"
-                className="btn btn-primary"
-                disabled={player.hoursRemaining < 1}
-                onClick={() => {
-                  const res = visitBroker(state);
-                  if (res.ok) setBrokerOpen(true);
-                  run(res);
-                }}
+                className={`tab-btn ${bankTab === 'broker' ? 'active' : ''}`}
+                onClick={() => setBankTab('broker')}
               >
-                <TrendingUp size={16} /> See the Broker (2h)
+                <TrendingUp size={13} /> Broker
+              </button>
+              <button type="button" className={`tab-btn ${bankTab === 'loans' ? 'active' : ''}`} onClick={() => setBankTab('loans')}>
+                Loans {player.loanDebt > 0 ? `($${player.loanDebt})` : ''}
               </button>
             </div>
 
-            <div className="shop-item-card">
-              <div>
-                <strong>Bank Loans</strong>
-                <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: player.loanDebt > 0 ? 'var(--crimson)' : 'var(--sage)', marginTop: 4 }}>
-                  Debt: ${player.loanDebt.toLocaleString()}
+            {bankTab === 'savings' && (
+              <div className="ledger-list">
+                <div className="ledger-row is-highlight">
+                  <div className="ledger-main">
+                    <div className="ledger-title">
+                      Bank Balance: <span className="mono" style={{ color: 'var(--teal)' }}>${player.bankBalance.toLocaleString()}</span>
+                    </div>
+                    <div className="ledger-sub">
+                      Protected from {ed.banditName} muggings (Major Crashes can still wipe bank deposits — use {ed.stocks.tbills.name} for crash protection!).
+                    </div>
+                  </div>
                 </div>
-                <p style={{ fontSize: '0.78rem', color: 'var(--ink-soft)', margin: '4px 0 0' }}>
-                  Monthly payment is $50 ($45 principal + $5 interest).
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  disabled={player.hoursRemaining < 1}
-                  onClick={() => run(applyForLoan(state))}
-                >
-                  Apply for Loan (2h)
-                </button>
-                {player.loanDebt > 0 && (
-                  <>
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => run(repayLoan(state, false))}>
-                      Pay $50
+                <div className="ledger-row">
+                  <div className="ledger-main">
+                    <div className="ledger-title">Deposit Cash</div>
+                  </div>
+                  <div className="ledger-actions">
+                    <button type="button" className="btn btn-primary btn-xs" disabled={player.cash < 100} onClick={() => run(bankDeposit(state, 100))}>
+                      +$100
                     </button>
-                    <button type="button" className="btn btn-amber btn-sm" onClick={() => run(repayLoan(state, true))}>
-                      Pay Off All
+                    <button type="button" className="btn btn-primary btn-xs" disabled={player.cash < 500} onClick={() => run(bankDeposit(state, 500))}>
+                      +$500
                     </button>
-                  </>
-                )}
+                    <button type="button" className="btn btn-outline btn-xs" disabled={player.cash <= 0} onClick={() => run(bankDeposit(state, player.cash))}>
+                      All
+                    </button>
+                  </div>
+                </div>
+                <div className="ledger-row">
+                  <div className="ledger-main">
+                    <div className="ledger-title">Withdraw Cash</div>
+                  </div>
+                  <div className="ledger-actions">
+                    <button type="button" className="btn btn-amber btn-xs" disabled={player.bankBalance < 100} onClick={() => run(bankWithdraw(state, 100))}>
+                      -$100
+                    </button>
+                    <button type="button" className="btn btn-amber btn-xs" disabled={player.bankBalance < 500} onClick={() => run(bankWithdraw(state, 500))}>
+                      -$500
+                    </button>
+                    <button type="button" className="btn btn-outline btn-xs" disabled={player.bankBalance <= 0} onClick={() => run(bankWithdraw(state, player.bankBalance))}>
+                      All
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            )}
+
+            {bankTab === 'broker' && (
+              !brokerUnlocked ? (
+                <div className="ledger-list">
+                  <div className="ledger-row">
+                    <div className="ledger-main">
+                      <div className="ledger-title">Step Into the Trading Desk</div>
+                      <div className="ledger-sub">
+                        Costs 2 hours once to enter; buying and selling shares takes 0 extra hours.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={player.hoursRemaining < 1}
+                      onClick={() => {
+                        const res = visitBroker(state);
+                        if (res.ok) setBrokerUnlocked(true);
+                        run(res);
+                      }}
+                    >
+                      Enter Desk (2h)
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="ledger-list">
+                  {STOCK_ORDER.map((sId: StockId) => {
+                    const def = ed.stocks[sId];
+                    const st = state.stocks[sId];
+                    const owned = player.stocks[sId] || 0;
+                    const maxBuy = Math.floor(player.cash / st.price);
+                    const up = st.history.length >= 2 && st.price >= st.history[st.history.length - 2];
+                    return (
+                      <div key={sId} className="ledger-row">
+                        <div className="ledger-main">
+                          <div className="ledger-title">
+                            <span>{def.name}</span>
+                            <span className="pill mono">${st.price}</span>
+                            {owned > 0 && <span className="pill pill-sage mono">Own {owned}</span>}
+                          </div>
+                          <div className="ledger-sub">
+                            {def.fixed ? 'Crash-proof ($3 sell fee)' : `Value: $${(owned * st.price).toLocaleString()}`}
+                          </div>
+                        </div>
+                        <div className="desktop-only">
+                          <Sparkline values={st.history} color={up ? '#1e7a44' : '#c61f1f'} />
+                        </div>
+                        <div className="ledger-actions">
+                          <button type="button" className="btn btn-primary btn-xs" disabled={maxBuy < 1} onClick={() => run(tradeStock(state, sId, 'buy', 1))}>
+                            +1
+                          </button>
+                          {state.rules.fastLanePlus && (
+                            <button type="button" className="btn btn-outline btn-xs" disabled={maxBuy < 1} onClick={() => run(tradeStock(state, sId, 'buy', maxBuy))}>
+                              Max
+                            </button>
+                          )}
+                          <button type="button" className="btn btn-amber btn-xs" disabled={owned < 1} onClick={() => run(tradeStock(state, sId, 'sell', 1))}>
+                            -1
+                          </button>
+                          {state.rules.fastLanePlus && owned > 1 && (
+                            <button type="button" className="btn btn-outline btn-xs" onClick={() => run(tradeStock(state, sId, 'sell', owned))}>
+                              All
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+
+            {bankTab === 'loans' && (
+              <div className="ledger-list">
+                <div className="ledger-row">
+                  <div className="ledger-main">
+                    <div className="ledger-title">
+                      Loan Balance: <span className="mono" style={{ color: player.loanDebt > 0 ? 'var(--crimson)' : 'var(--sage)' }}>${player.loanDebt.toLocaleString()}</span>
+                    </div>
+                    <div className="ledger-sub">Monthly payment is $50 ($45 principal + $5 interest).</div>
+                  </div>
+                  <div className="ledger-actions">
+                    <button type="button" className="btn btn-outline btn-xs" disabled={player.hoursRemaining < 1} onClick={() => run(applyForLoan(state))}>
+                      Apply (2h)
+                    </button>
+                    {player.loanDebt > 0 && (
+                      <>
+                        <button type="button" className="btn btn-primary btn-xs" onClick={() => run(repayLoan(state, false))}>
+                          Pay $50
+                        </button>
+                        <button type="button" className="btn btn-amber btn-xs" onClick={() => run(repayLoan(state, true))}>
+                          Pay All
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         );
       }
 
@@ -782,7 +856,7 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
         const forSale = state.pawnShopItems.filter((p) => p.forSale);
         return (
           <>
-            <div className="tab-bar" style={{ marginBottom: 4 }}>
+            <div className="tab-bar" style={{ marginBottom: 2 }}>
               <button type="button" className={`tab-btn ${pawnTab === 'pawn' ? 'active' : ''}`} onClick={() => setPawnTab('pawn')}>
                 Pawn ({player.durables.length})
               </button>
@@ -796,21 +870,19 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
 
             {pawnTab === 'pawn' && (
               player.durables.length === 0 ? (
-                <p style={{ color: 'var(--ink-soft)', fontSize: '0.88rem' }}>You have no durables to pawn right now.</p>
+                <div className="alert-banner alert-info">No durables in your inventory to pawn.</div>
               ) : (
-                <div className="shop-grid">
+                <div className="ledger-list">
                   {player.durables.map((d, idx) => {
                     const offer = getPawnOffer(state, d.purchasePrice);
                     return (
-                      <div key={`${d.id}_${idx}`} className="shop-item-card">
-                        <div>
-                          <strong>{ed.durables[d.id].name}</strong>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: 4 }}>
-                            Loan Offer: <strong className="mono">${offer}</strong> (-1 Hap)
-                          </div>
+                      <div key={`${d.id}_${idx}`} className="ledger-row">
+                        <div className="ledger-main">
+                          <div className="ledger-title">{ed.durables[d.id].name}</div>
+                          <div className="ledger-sub">Loan offer: ${offer} (-1 Hap) • Redeem for ${Math.round(d.purchasePrice * 0.5)}</div>
                         </div>
-                        <button type="button" className="btn btn-amber btn-sm" onClick={() => run(pawnDurable(state, idx))}>
-                          <Coins size={14} /> Pawn for ${offer}
+                        <button type="button" className="btn btn-amber btn-xs" onClick={() => run(pawnDurable(state, idx))}>
+                          <Coins size={12} /> Pawn ${offer}
                         </button>
                       </div>
                     );
@@ -821,22 +893,20 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
 
             {pawnTab === 'redeem' && (
               myPawned.length === 0 ? (
-                <p style={{ color: 'var(--ink-soft)', fontSize: '0.88rem' }}>No items currently held in reserve for you.</p>
+                <div className="alert-banner alert-info">No items currently held in reserve for you.</div>
               ) : (
-                <div className="shop-grid">
+                <div className="ledger-list">
                   {myPawned.map((p) => {
                     const cost = Math.max(10, Math.round(p.purchasePrice * 0.5));
                     const wksLeft = Math.max(0, 3 - (state.week - p.pawnedWeek));
                     return (
-                      <div key={p.id} className="shop-item-card">
-                        <div>
-                          <strong>{ed.durables[p.durableId].name}</strong>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: 4 }}>
-                            Redeem for <strong className="mono">${cost}</strong> ({wksLeft}w left)
-                          </div>
+                      <div key={p.id} className="ledger-row">
+                        <div className="ledger-main">
+                          <div className="ledger-title">{ed.durables[p.durableId].name}</div>
+                          <div className="ledger-sub">{wksLeft} weeks left before forfeiture</div>
                         </div>
-                        <button type="button" className="btn btn-primary btn-sm" disabled={player.cash < cost} onClick={() => run(redeemOrBuyPawnItem(state, p.id))}>
-                          Redeem (${cost})
+                        <button type="button" className="btn btn-primary btn-xs" disabled={player.cash < cost} onClick={() => run(redeemOrBuyPawnItem(state, p.id))}>
+                          Redeem ${cost}
                         </button>
                       </div>
                     );
@@ -847,21 +917,19 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
 
             {pawnTab === 'buy' && (
               forSale.length === 0 ? (
-                <p style={{ color: 'var(--ink-soft)', fontSize: '0.88rem' }}>No forfeited second-hand bargains on the shelf today.</p>
+                <div className="alert-banner alert-info">No second-hand bargains available right now.</div>
               ) : (
-                <div className="shop-grid">
+                <div className="ledger-list">
                   {forSale.map((p) => {
                     const cost = Math.max(10, Math.round(p.purchasePrice * 0.5));
                     return (
-                      <div key={p.id} className="shop-item-card">
-                        <div>
-                          <strong>{ed.durables[p.durableId].name}</strong>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: 4 }}>
-                            Half-price bargain: <strong className="mono">${cost}</strong>
-                          </div>
+                      <div key={p.id} className="ledger-row">
+                        <div className="ledger-main">
+                          <div className="ledger-title">{ed.durables[p.durableId].name}</div>
+                          <div className="ledger-sub">Half-price second-hand deal</div>
                         </div>
-                        <button type="button" className="btn btn-primary btn-sm" disabled={player.cash < cost} onClick={() => run(redeemOrBuyPawnItem(state, p.id))}>
-                          Buy (${cost})
+                        <button type="button" className="btn btn-primary btn-xs" disabled={player.cash < cost} onClick={() => run(redeemOrBuyPawnItem(state, p.id))}>
+                          Buy ${cost}
                         </button>
                       </div>
                     );
@@ -877,91 +945,75 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
         const servicesOpen = canUseRentServices(state, player);
         const lowCostOffer = getAdjustedPrice(BASE_LOW_COST_RENT, state.economyReading);
         const securityOffer = getAdjustedPrice(BASE_SECURITY_RENT, state.economyReading);
-        return (
-          <>
-            {!servicesOpen ? (
-              <div className="alert-banner alert-info">
-                Leasing desk services are only available on Rent Week (every 4th week) or during an active Rent Extension.
-                You can still clock in for your shift above!
-              </div>
-            ) : (
-              <div className="shop-grid">
-                <div className="shop-item-card">
-                  <div>
-                    <strong>Monthly Rent</strong>
-                    <div className="mono" style={{ fontSize: '1.15rem', fontWeight: 800, marginTop: 4 }}>
-                      ${player.lockedRent}/mo
-                    </div>
-                    <p style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', margin: '4px 0 0' }}>
-                      {player.rentDebt > 0
-                        ? `Overdue Garnishment Balance: $${player.rentDebt}`
-                        : player.rentPaidMonthsAhead > 0
-                        ? `Paid ${player.rentPaidMonthsAhead} month(s) ahead!`
-                        : 'Due before the end of this week.'}
-                    </p>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => run(payRent(state))}>
-                      {player.rentDebt > 0 ? `Clear Debt ($${player.rentDebt})` : `Pay Rent ($${player.lockedRent})`}
-                    </button>
-                    {player.rentDebt === 0 && player.rentPaidMonthsAhead === 0 && (
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => run(askRentExtension(state))}>
-                        Ask Extension
-                      </button>
-                    )}
-                  </div>
+        return !servicesOpen ? (
+          <div className="alert-banner alert-info">
+            Leasing desk opens on Rent Week (every 4th week) or during an active extension. You can still clock in for your shift above!
+          </div>
+        ) : (
+          <div className="ledger-list">
+            <div className="ledger-row is-highlight">
+              <div className="ledger-main">
+                <div className="ledger-title">
+                  Monthly Rent: <span className="mono">${player.lockedRent}/mo</span>
                 </div>
-
-                <div className="shop-item-card">
-                  <div>
-                    <strong>{ed.locations.low_cost_housing.name}</strong>
-                    <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: 4 }}>
-                      ${lowCostOffer}/mo
-                    </div>
-                    <p style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', margin: '4px 0 0' }}>
-                      Lock in today&apos;s rate! Affordable, though vulnerable to {ed.banditName}.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    disabled={player.cash < lowCostOffer || (player.apartment === 'low_cost' && lowCostOffer >= player.lockedRent)}
-                    onClick={() => run(switchApartment(state, 'low_cost'))}
-                  >
-                    {player.apartment === 'low_cost' ? `Re-Lock at $${lowCostOffer}` : `Move In ($${lowCostOffer})`}
-                  </button>
-                </div>
-
-                <div className="shop-item-card">
-                  <div>
-                    <strong>{ed.locations.security_apts.name}</strong>
-                    <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--teal)', marginTop: 4 }}>
-                      ${securityOffer}/mo
-                    </div>
-                    <p style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', margin: '4px 0 0' }}>
-                      100% immune to {ed.banditName} burglaries and showcases your appliances!
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-amber btn-sm"
-                    disabled={player.cash < securityOffer || (player.apartment === 'security' && securityOffer >= player.lockedRent)}
-                    onClick={() => run(switchApartment(state, 'security'))}
-                  >
-                    {player.apartment === 'security' ? `Re-Lock at $${securityOffer}` : `Upgrade ($${securityOffer})`}
-                  </button>
+                <div className="ledger-sub">
+                  {player.rentDebt > 0
+                    ? `Garnishment Debt: $${player.rentDebt}`
+                    : player.rentPaidMonthsAhead > 0
+                    ? `Covered ${player.rentPaidMonthsAhead} month(s) ahead`
+                    : 'Due before end of week'}
                 </div>
               </div>
-            )}
-          </>
+              <div className="ledger-actions">
+                <button type="button" className="btn btn-primary btn-xs" onClick={() => run(payRent(state))}>
+                  {player.rentDebt > 0 ? `Clear $${player.rentDebt}` : `Pay $${player.lockedRent}`}
+                </button>
+                {player.rentDebt === 0 && player.rentPaidMonthsAhead === 0 && (
+                  <button type="button" className="btn btn-outline btn-xs" onClick={() => run(askRentExtension(state))}>
+                    Extend
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="ledger-row">
+              <div className="ledger-main">
+                <div className="ledger-title">{ed.locations.low_cost_housing.name}</div>
+                <div className="ledger-sub">Lock in ${lowCostOffer}/mo (vulnerable to {ed.banditName})</div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline btn-xs"
+                disabled={player.cash < lowCostOffer || (player.apartment === 'low_cost' && lowCostOffer >= player.lockedRent)}
+                onClick={() => run(switchApartment(state, 'low_cost'))}
+              >
+                {player.apartment === 'low_cost' ? `Lock $${lowCostOffer}` : `Move $${lowCostOffer}`}
+              </button>
+            </div>
+
+            <div className="ledger-row">
+              <div className="ledger-main">
+                <div className="ledger-title">{ed.locations.security_apts.name}</div>
+                <div className="ledger-sub">Lock in ${securityOffer}/mo • 100% burglar-proof!</div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-amber btn-xs"
+                disabled={player.cash < securityOffer || (player.apartment === 'security' && securityOffer >= player.lockedRent)}
+                onClick={() => run(switchApartment(state, 'security'))}
+              >
+                {player.apartment === 'security' ? `Lock $${securityOffer}` : `Upgrade $${securityOffer}`}
+              </button>
+            </div>
+          </div>
         );
       }
 
       case 'factory':
         return (
           <div className="alert-banner alert-info">
-            <strong>{loc.name}</strong> is a dedicated workplace offering the highest-paying careers in town!
-            {!worksHere && ` Visit ${ed.locations.employment_office.name} to apply for positions here.`}
+            <strong>{loc.name}</strong> offers the highest-paying careers in town.
+            {!worksHere && ` Apply at ${ed.locations.employment_office.name} to land a role here!`}
           </div>
         );
     }
@@ -976,25 +1028,20 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div>
-                <h2 className="display" style={{ margin: 0, fontSize: '1.35rem' }}>
-                  {loc.name}
-                </h2>
-                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--ink-soft)' }}>
-                  {loc.clerkName}
-                </div>
-              </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <h2 className="display" style={{ margin: 0, fontSize: '1.15rem', lineHeight: 1.15 }}>
+                {loc.name}
+              </h2>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost btn-xs"
                 onClick={() => soundEngine.speak(speech, loc.clerkVoice)}
-                title="Replay clerk voice"
+                title="Replay voice"
               >
-                <Volume2 size={15} /> Replay
+                <Volume2 size={14} />
               </button>
             </div>
-            <div className="speech-bubble">&ldquo;{speech}&rdquo;</div>
+            <div className="speech-strip">&ldquo;{speech}&rdquo;</div>
           </div>
         </div>
 
@@ -1004,14 +1051,14 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
         </div>
 
         <div className="interior-footer">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <TownClock hoursRemaining={player.hoursRemaining} size={46} />
-            <div className="mono" style={{ fontSize: '0.88rem', fontWeight: 700 }}>
-              Cash: <span style={{ color: 'var(--sage)' }}>${player.cash.toLocaleString()}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <TownClock hoursRemaining={player.hoursRemaining} size={40} />
+            <div className="mono" style={{ fontSize: '0.84rem', fontWeight: 800 }}>
+              <span style={{ color: 'var(--sage)' }}>${player.cash.toLocaleString()}</span>
             </div>
           </div>
 
-          <button type="button" className="btn btn-primary" onClick={onLeave}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onLeave}>
             {player.hoursRemaining <= 0 ? 'Done (End Week)' : 'Leave Building'}
           </button>
         </div>
