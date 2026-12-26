@@ -631,6 +631,32 @@ export function App() {
               })}
             </div>
           </div>
+
+          {/* Live Town Feed (fills tall desktop screens cleanly) */}
+          <div className="side-card side-feed-card">
+            <h3>
+              <span>Town Feed</span>
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setDrawerTab('log')}>
+                Full Log
+              </button>
+            </h3>
+            {gameState.activityLog.length === 0 ? (
+              <div style={{ fontSize: '0.78rem', color: 'var(--ink-soft)' }}>
+                Your moves, raises, and town news will appear here.
+              </div>
+            ) : (
+              <div className="side-feed-list">
+                {gameState.activityLog.slice(0, 14).map((entry, idx) => (
+                  <div key={`${entry.week}_${idx}`} className="side-feed-item">
+                    <span className="mono" style={{ fontWeight: 800, color: 'var(--teal-dark)' }}>
+                      W{entry.week}
+                    </span>{' '}
+                    <strong>{entry.playerName}:</strong> {entry.text}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </aside>
       </main>
 

@@ -658,9 +658,13 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 4px 4px 5px;
+  justify-content: flex-end;
+  padding: 4px 4px 6px;
   gap: 2px;
+}
+
+.tile-body svg {
+  margin: auto 0;
 }
 
 .tile-title {
@@ -677,10 +681,10 @@ button {
   color: rgba(255, 255, 255, 0.96);
 }
 
-/* BIG UNMISTAKABLE PLAYER GAME PIECE TOKENS */
+/* BIG UNMISTAKABLE PLAYER GAME PIECE TOKENS (positioned over upper icon zone so titles stay legible!) */
 .tile-tokens {
   position: absolute;
-  top: 50%;
+  top: 43%;
   left: 50%;
   transform: translate(-50%, -50%);
   display: flex;
@@ -786,6 +790,24 @@ button {
   box-shadow: 0 3px 0 rgba(31, 23, 16, 0.22);
 }
 
+.center-week-meta {
+  text-align: left;
+  max-width: 240px;
+}
+
+.center-week-title {
+  font-weight: 800;
+  font-size: 0.98rem;
+  line-height: 1.1;
+}
+
+.center-week-hint {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-top: 3px;
+  line-height: 1.25;
+}
+
 .center-toast {
   width: 100%;
   background: #241b13;
@@ -822,6 +844,35 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+}
+
+.side-feed-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 110px;
+  overflow: hidden;
+}
+
+.side-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.side-feed-item {
+  font-size: 0.78rem;
+  line-height: 1.32;
+  color: var(--ink-muted);
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+}
+
+.side-feed-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .goal-row {
@@ -1261,5 +1312,222 @@ button {
   }
   .desktop-only {
     display: none !important;
+  }
+}
+
+/* ============================================================
+   FULL-VIEWPORT FLUID DESKTOP SCALING (1080p / 1440p / 4K)
+   Eliminates wasted outer margins and scales SVG board cleanly
+   ============================================================ */
+@media (min-width: 1041px) {
+  .mobile-only-flex {
+    display: none !important;
+  }
+
+  .game-shell {
+    height: 100dvh;
+    min-height: 640px;
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+
+  .hud-bar {
+    padding: clamp(6px, 0.8vh, 11px) clamp(14px, 1.5vw, 24px);
+  }
+
+  .hud-inner {
+    max-width: none;
+  }
+
+  .hud-avatar {
+    width: clamp(38px, 3.6vh, 48px);
+    height: clamp(38px, 3.6vh, 48px);
+  }
+
+  .stat-chip {
+    padding: clamp(4px, 0.55vh, 7px) clamp(9px, 0.8vw, 13px);
+    font-size: clamp(0.82rem, 1.25vh, 1rem);
+  }
+
+  .game-main {
+    max-width: none;
+    flex: 1;
+    min-height: 0;
+    padding: clamp(8px, 1vh, 14px) clamp(14px, 1.5vw, 24px) clamp(10px, 1.3vh, 18px);
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 21vw, 430px);
+    gap: clamp(12px, 1.2vw, 20px);
+    align-items: stretch;
+  }
+
+  .board-stage {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    width: 100%;
+    max-width: calc((100dvh - 104px) * 1.9);
+    margin: 0 auto;
+  }
+
+  .board-strip {
+    flex-shrink: 0;
+    margin-bottom: clamp(5px, 0.7vh, 10px) !important;
+  }
+
+  .board-frame {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(8px, 1.1vh, 16px);
+    border-radius: clamp(16px, 1.9vh, 24px);
+  }
+
+  .board-grid {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    gap: clamp(6px, 0.95vh, 14px);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+
+  .board-tile {
+    min-height: 0;
+    height: 100%;
+    border-radius: clamp(10px, 1.3vh, 16px);
+  }
+
+  .tile-awning {
+    height: clamp(20px, 2.5vh, 34px);
+    padding: 0 clamp(7px, 0.75vw, 14px);
+    font-size: clamp(0.66rem, 1.15vh, 0.96rem);
+    border-radius: clamp(8px, 1.1vh, 14px) clamp(8px, 1.1vh, 14px) 0 0;
+  }
+
+  .tile-hours {
+    font-size: clamp(0.66rem, 1.15vh, 0.96rem);
+  }
+
+  .tile-body {
+    padding: clamp(4px, 0.7vh, 10px) 8px clamp(6px, 1vh, 14px);
+    gap: clamp(3px, 0.6vh, 8px);
+  }
+
+  .tile-body svg {
+    width: clamp(40px, 6.8vh, 92px);
+    height: clamp(40px, 6.8vh, 92px);
+  }
+
+  .tile-title {
+    font-size: clamp(0.82rem, 1.65vh, 1.34rem);
+  }
+
+  .tile-tokens {
+    top: 44%;
+  }
+
+  .pawn-marble {
+    width: clamp(46px, 5.8vh, 78px);
+    height: clamp(46px, 5.8vh, 78px);
+    font-size: clamp(1.02rem, 2vh, 1.65rem);
+    border-width: clamp(3px, 0.4vh, 5px);
+  }
+
+  .pawn-marble + .pawn-marble {
+    margin-left: clamp(-20px, -1.4vh, -10px);
+  }
+
+  .pawn-tag {
+    font-size: clamp(0.58rem, 0.95vh, 0.82rem);
+    padding: 2px 7px;
+    bottom: clamp(-14px, -1vh, -9px);
+  }
+
+  .board-center {
+    min-height: 0;
+    height: 100%;
+    padding: clamp(12px, 2vh, 28px) clamp(16px, 2vw, 34px);
+    border-radius: clamp(12px, 1.6vh, 20px);
+  }
+
+  .center-econ-pill {
+    font-size: clamp(0.75rem, 1.25vh, 1.02rem);
+    padding: clamp(3px, 0.5vh, 6px) clamp(9px, 0.9vw, 15px);
+  }
+
+  .center-end-btn {
+    font-size: clamp(0.78rem, 1.25vh, 1.02rem);
+    padding: clamp(5px, 0.75vh, 10px) clamp(10px, 1.1vw, 18px);
+    border-radius: 10px;
+  }
+
+  .center-clock-stage {
+    padding: clamp(12px, 2vh, 28px) clamp(18px, 2.4vw, 40px);
+    gap: clamp(14px, 2vw, 30px);
+    border-radius: clamp(16px, 2vh, 26px);
+    box-shadow: 0 5px 0 rgba(31, 23, 16, 0.22);
+  }
+
+  .center-town-clock .town-clock-svg {
+    width: clamp(64px, 11vh, 134px);
+    height: clamp(64px, 11vh, 134px);
+  }
+
+  .center-town-clock .town-clock-hours {
+    font-size: clamp(1.25rem, 2.7vh, 2.35rem) !important;
+  }
+
+  .center-town-clock .town-clock-sub {
+    font-size: clamp(0.75rem, 1.25vh, 1.08rem) !important;
+  }
+
+  .center-week-meta {
+    max-width: clamp(170px, 16vw, 300px);
+  }
+
+  .center-week-title {
+    font-size: clamp(1.15rem, 2.4vh, 2.05rem);
+  }
+
+  .center-week-hint {
+    font-size: clamp(0.8rem, 1.35vh, 1.12rem);
+    margin-top: 4px;
+  }
+
+  .center-toast {
+    font-size: clamp(0.86rem, 1.55vh, 1.25rem);
+    padding: clamp(8px, 1.25vh, 16px) clamp(14px, 1.6vw, 22px);
+    border-radius: 12px;
+  }
+
+  .game-sidebar {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    gap: clamp(10px, 1.2vh, 16px);
+  }
+
+  .side-card {
+    padding: clamp(12px, 1.4vh, 18px) clamp(14px, 1.2vw, 20px);
+  }
+
+  .side-card h3 {
+    font-size: clamp(1rem, 1.5vh, 1.22rem);
+  }
+
+  .goal-row-head {
+    font-size: clamp(0.8rem, 1.2vh, 0.96rem);
+  }
+
+  .goal-track {
+    height: clamp(8px, 1vh, 12px);
+  }
+
+  .side-feed-item {
+    font-size: clamp(0.78rem, 1.15vh, 0.92rem);
+  }
+
+  .modal-sheet {
+    max-width: clamp(700px, 48vw, 960px);
   }
 }

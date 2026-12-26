@@ -5,12 +5,14 @@ interface TownClockProps {
   hoursRemaining: number;
   previewCost?: number;
   size?: number;
+  className?: string;
 }
 
 export const TownClock: React.FC<TownClockProps> = ({
   hoursRemaining,
   previewCost = 0,
   size = 64,
+  className = '',
 }) => {
   const spent = Math.max(0, MAX_WEEK_HOURS - hoursRemaining);
   const spentPct = Math.min(1, spent / MAX_WEEK_HOURS);
@@ -26,8 +28,9 @@ export const TownClock: React.FC<TownClockProps> = ({
   const handAngle = spentPct * 360;
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+    <div className={`town-clock ${className}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
       <svg
+        className="town-clock-svg"
         width={size}
         height={size}
         viewBox="0 0 64 64"
@@ -96,10 +99,13 @@ export const TownClock: React.FC<TownClockProps> = ({
       </svg>
 
       <div style={{ lineHeight: 1.15 }}>
-        <div className="mono" style={{ fontWeight: 800, fontSize: '1.05rem', color: hoursRemaining <= 8 ? '#b91c1c' : '#241b13' }}>
+        <div
+          className="mono town-clock-hours"
+          style={{ fontWeight: 800, fontSize: '1.05rem', color: hoursRemaining <= 8 ? '#b91c1c' : '#241b13' }}
+        >
           {hoursRemaining}h
         </div>
-        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#5c4b3c' }}>
+        <div className="town-clock-sub" style={{ fontSize: '0.7rem', fontWeight: 700, color: '#5c4b3c' }}>
           {previewCost > 0 ? `-${previewCost}h next` : 'of 60h left'}
         </div>
       </div>

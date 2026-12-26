@@ -102,9 +102,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   };
 
   return (
-    <div>
+    <div className="board-stage">
       {/* Slim Top Strip */}
       <div
+        className="board-strip"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -113,7 +114,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           gap: 6,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span className="pill pill-teal">{ed.badge}</span>
           <span className="pill">
             Mo {monthNum} • Wk {weekInMonth}/4
@@ -121,7 +122,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           {isRentDueWeek(state.week) && <span className="pill pill-amber">Rent Week!</span>}
         </div>
 
-        <div style={{ display: 'inline-flex', background: 'var(--bg-warm)', padding: 2, borderRadius: 9 }}>
+        <div
+          className="mobile-only-flex"
+          style={{ display: 'inline-flex', background: 'var(--bg-warm)', padding: 2, borderRadius: 9 }}
+        >
           <button
             type="button"
             className={`btn btn-xs ${mobileView === 'board' ? 'btn-primary' : 'btn-ghost'}`}
@@ -267,38 +271,39 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             <div className={`board-center ${state.edition === 'modern' ? 'modern-center' : ''}`}>
               <div className="board-center-top">
                 <span
-                  className={`pill mono ${econPositive ? 'pill-sage' : 'pill-crimson'}`}
+                  className={`pill mono center-econ-pill ${econPositive ? 'pill-sage' : 'pill-crimson'}`}
                   title="Economy price & wage multiplier"
                 >
-                  {econPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                  {econPositive ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                   Econ {econPct}%
                 </span>
 
                 <button
                   type="button"
-                  className="btn btn-amber btn-xs"
+                  className="btn btn-amber btn-xs center-end-btn"
                   onClick={onEndTurn}
                   disabled={!canAct}
                 >
-                  <FastForward size={12} /> End Wk
+                  <FastForward size={13} /> End Wk
                 </button>
               </div>
 
               <div className="center-clock-stage">
                 <TownClock
+                  className="center-town-clock"
                   hoursRemaining={activePlayer.hoursRemaining}
                   previewCost={previewCost}
                   size={54}
                 />
-                <div className="desktop-only" style={{ textAlign: 'left', maxWidth: 160 }}>
-                  <div className="display" style={{ fontWeight: 800, fontSize: '0.96rem', lineHeight: 1.1 }}>
+                <div className="desktop-only center-week-meta">
+                  <div className="display center-week-title">
                     Week {state.week}
                   </div>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)', marginTop: 2 }}>
+                  <div className="center-week-hint">
                     {walkingLoc
                       ? `Walking to ${ed.locations[walkingLoc].shortName}…`
                       : canAct
-                      ? 'Tap any building to walk there.'
+                      ? 'Click any building to walk there.'
                       : `Waiting for ${activePlayer.name}…`}
                   </div>
                 </div>
