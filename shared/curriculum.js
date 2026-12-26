@@ -10,6 +10,13 @@
 (function (global) {
   const SW = (global.SW = global.SW || {});
 
+  SW.svgDataUri = function (svg) {
+    const withNs = svg.includes("xmlns=")
+      ? svg
+      : svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(withNs);
+  };
+
   // Crisp bespoke vector illustrations (Zero blurry OS emojis!)
   SW.ART_SVGS = {
     arbuz: `<svg viewBox="0 0 64 64" fill="none"><path d="M8 40a24 24 0 0 0 48 0H8Z" fill="#16a34a"/><path d="M12 40a20 20 0 0 0 40 0H12Z" fill="#f43f5e"/><circle cx="24" cy="46" r="2.2" fill="#1e293b"/><circle cx="32" cy="50" r="2.2" fill="#1e293b"/><circle cx="40" cy="46" r="2.2" fill="#1e293b"/><circle cx="28" cy="43" r="1.8" fill="#1e293b"/><circle cx="36" cy="43" r="1.8" fill="#1e293b"/></svg>`,

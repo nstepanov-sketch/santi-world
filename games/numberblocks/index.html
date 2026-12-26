@@ -166,6 +166,11 @@
       background: linear-gradient(135deg, #f43f5e, #ec4899);
       border-color: #fda4af;
     }
+    @media (max-width: 520px) {
+      .nb-top .glass-pill { height: 36px; padding: 0 11px; font-size: 13px; }
+      .nb-top .hide-xs { display: none; }
+      .mode-btn { padding: 6px 11px; font-size: 12.5px; }
+    }
   </style>
 </head>
 <body>
@@ -175,9 +180,9 @@
     <div>
       <div class="nb-top">
         <div class="nb-left">
-          <a class="glass-pill" href="../../index.html">
+          <a class="glass-pill" href="../../index.html" aria-label="Home">
             <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-            <span>Мир Санти</span>
+            <span class="hide-xs">Мир Санти</span>
           </a>
           <div class="mode-seg">
             <button id="mMissionBtn" class="mode-btn active" onclick="setMode('mission')">Миссия</button>
@@ -264,7 +269,7 @@
       const w = Math.max(115, u * 3.4);
       const h = Math.max(135, u * 4.4);
       return isPort
-        ? { x: cw / 2 - w / 2, y: 158, w, h }
+        ? { x: cw / 2 - w / 2, y: 202, w, h }
         : { x: Math.max(24, cw * 0.08), y: ch * 0.52 - h / 2, w, h };
     }
 

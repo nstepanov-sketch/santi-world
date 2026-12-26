@@ -194,6 +194,10 @@
     @media (max-width: 520px) {
       .cup-grid { grid-template-columns: 1fr; }
       .kart-grid { grid-template-columns: 1fr; }
+      .hud-top .glass-pill { height: 36px; padding: 0 10px; font-size: 13px; }
+      .hud-top .hide-xs { display: none; }
+      .gate-progress { padding: 5px 8px; gap: 4px; }
+      .gp-dot { width: 9px; height: 9px; }
     }
   </style>
 </head>
@@ -206,7 +210,7 @@
         <div class="hud-left">
           <a class="glass-pill" href="../../index.html" aria-label="Home">
             <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-            <span>Мир Санти</span>
+            <span class="hide-xs">Мир Санти</span>
           </a>
           <button class="glass-pill primary-sky" onclick="openGarage()">
             <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
@@ -361,11 +365,11 @@
     let sparks = [];
     let callouts = [];
 
-    // Preload SVG data-URI images for canvas gates!
+    // Preload SVG data-URI images with xmlns for crisp canvas gates!
     const artImages = {};
     for (const [k, svg] of Object.entries(SW.ART_SVGS)) {
       const img = new Image();
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      img.src = SW.svgDataUri(svg);
       artImages[k] = img;
     }
 
@@ -793,7 +797,7 @@
           ctx.fillText(opt.label, pt.x, gy + gh * (showArt ? 0.34 : 0.52));
 
           // Storybook Picture Icon Hint on Level 1 (Pre-reader!)
-          if (showArt && artImages[opt.art] && artImages[opt.art].complete) {
+          if (showArt && artImages[opt.art] && artImages[opt.art].complete && artImages[opt.art].naturalWidth > 0) {
             const isz = Math.max(14, 48 * pt.scale);
             ctx.drawImage(artImages[opt.art], pt.x - isz / 2, gy + gh * 0.56, isz, isz);
           }

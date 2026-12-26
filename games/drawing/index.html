@@ -315,11 +315,11 @@
     let lastPt = null;
     let undoStack = [];
 
-    // Preload SVG images for stamping cleanly onto canvas
+    // Preload SVG images with xmlns for stamping cleanly onto canvas
     const artImgs = {};
     for (const [k, svg] of Object.entries(SW.ART_SVGS)) {
       const img = new Image();
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      img.src = SW.svgDataUri(svg);
       artImgs[k] = img;
     }
 
@@ -515,7 +515,7 @@
     function placeStamp(pt) {
       if (!activeStampLetter) return;
       const img = artImgs[activeStampLetter.art];
-      if (!img || !img.complete) return;
+      if (!img || !img.complete || img.naturalWidth <= 0) return;
       const sz = Math.max(64, Math.min(96, cw * 0.14));
       ctx.save();
       ctx.scale(dpr, dpr);
