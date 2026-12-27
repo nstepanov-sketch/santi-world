@@ -327,7 +327,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
 const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   low_cost_housing: {
     ...CLASSIC_LOCATIONS.low_cost_housing,
-    clerkPortrait: '/assets/portraits/clerk_rent.webp',
+    clerkPortrait: '/assets/modern/clerk_leasing.webp',
     name: 'Micro-Loft Studios',
     shortName: 'Micro-Lofts',
     tagline: 'Affordable starter loft — watch out for Porch Pirate Phil!',
@@ -336,7 +336,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   pawn_shop: {
     ...CLASSIC_LOCATIONS.pawn_shop,
-    clerkPortrait: '/assets/portraits/clerk_pawn.webp',
+    clerkPortrait: '/assets/modern/clerk_resell.webp',
     name: 'Re-Sell Exchange',
     shortName: 'Re-Sell Hub',
     tagline: 'Flip gear for quick cash or snag authenticated pre-owned steals.',
@@ -349,7 +349,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   zmart: {
     ...CLASSIC_LOCATIONS.zmart,
-    clerkPortrait: '/assets/portraits/clerk_zmart.webp',
+    clerkPortrait: '/assets/modern/clerk_dropshop.webp',
     name: 'DropShop Outlet',
     shortName: 'DropShop',
     tagline: 'Six flash-sale deals every week — plus study guides & event passes.',
@@ -367,7 +367,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   monolith_burgers: {
     ...CLASSIC_LOCATIONS.monolith_burgers,
-    clerkPortrait: '/assets/portraits/clerk_burgers.webp',
+    clerkPortrait: '/assets/modern/clerk_barista.webp',
     name: 'Roast & Bite Café',
     shortName: 'Roast & Bite',
     tagline: 'Artisan bowls, smash burgers, cold brew & instant barista shifts.',
@@ -385,7 +385,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   qt_clothing: {
     ...CLASSIC_LOCATIONS.qt_clothing,
-    clerkPortrait: '/assets/portraits/clerk_clothing.webp',
+    clerkPortrait: '/assets/modern/clerk_threads.webp',
     name: 'Threads Studio',
     shortName: 'Threads Studio',
     tagline: 'Capsule streetwear, smart-casual looks & Executive Tailoring.',
@@ -403,7 +403,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   socket_city: {
     ...CLASSIC_LOCATIONS.socket_city,
-    clerkPortrait: '/assets/portraits/clerk_socket.webp',
+    clerkPortrait: '/assets/modern/clerk_circuit.webp',
     name: 'Circuit Lab',
     shortName: 'Circuit Lab',
     tagline: 'Flagship appliances, Smart Sauna, Studio Rig & Smart Fridge.',
@@ -421,7 +421,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   hitech_u: {
     ...CLASSIC_LOCATIONS.hitech_u,
-    clerkPortrait: '/assets/portraits/clerk_professor.webp',
+    clerkPortrait: '/assets/modern/clerk_apex.webp',
     name: 'Apex Academy',
     shortName: 'Apex Academy',
     tagline: '11 stackable certifications & fellowships to unlock top roles.',
@@ -434,7 +434,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   employment_office: {
     ...CLASSIC_LOCATIONS.employment_office,
-    clerkPortrait: '/assets/portraits/clerk_employment.webp',
+    clerkPortrait: '/assets/modern/clerk_talent.webp',
     name: 'Talent Hub',
     shortName: 'Talent Hub',
     tagline: 'Interview across 37 modern roles or negotiate a merit raise.',
@@ -447,7 +447,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   factory: {
     ...CLASSIC_LOCATIONS.factory,
-    clerkPortrait: '/assets/portraits/clerk_employment.webp',
+    clerkPortrait: '/assets/modern/clerk_cloudcorp.webp',
     name: 'CloudCorp Campus',
     shortName: 'CloudCorp HQ',
     tagline: 'Flagship tech campus featuring the highest salaries in town.',
@@ -456,7 +456,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   bank: {
     ...CLASSIC_LOCATIONS.bank,
-    clerkPortrait: '/assets/portraits/clerk_bank.webp',
+    clerkPortrait: '/assets/modern/clerk_vault.webp',
     name: 'Vanguard Vault',
     shortName: 'Vanguard Vault',
     tagline: 'High-yield vault, credit lines & Live ETF/Market Desk.',
@@ -469,7 +469,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   blacks_market: {
     ...CLASSIC_LOCATIONS.blacks_market,
-    clerkPortrait: '/assets/portraits/clerk_market.webp',
+    clerkPortrait: '/assets/modern/clerk_market.webp',
     name: 'GreenLeaf Market',
     shortName: 'GreenLeaf Mkt',
     tagline: 'Organic meal prep, Weekly Raffle & Morning Briefing.',
@@ -487,7 +487,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   security_apts: {
     ...CLASSIC_LOCATIONS.security_apts,
-    clerkPortrait: '/assets/portraits/clerk_rent.webp',
+    clerkPortrait: '/assets/modern/clerk_leasing.webp',
     name: 'Skyline Suites',
     shortName: 'Skyline Suites',
     tagline: 'Smart-key luxury penthouse suites — 100% porch-pirate proof!',
@@ -496,7 +496,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   rent_office: {
     ...CLASSIC_LOCATIONS.rent_office,
-    clerkPortrait: '/assets/portraits/clerk_rent.webp',
+    clerkPortrait: '/assets/modern/clerk_leasing.webp',
     name: 'Leasing Concierge',
     shortName: 'Leasing Office',
     tagline: 'Settle monthly lease on Week 4, request grace week, or upgrade.',

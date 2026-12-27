@@ -364,7 +364,7 @@ export function planAITurn(initialState: GameState, includeSummaryModal = false)
           actions.length > 0
             ? actions.join(' • ')
             : `${aiName} cruised through town planning their next big move.`,
-        portrait: '/assets/portraits/jones_rival.webp',
+        portrait: s.edition === 'modern' ? '/assets/modern/avery_walk.webp' : '/assets/classic/jones_walk.webp',
       });
     }
   }

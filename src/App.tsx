@@ -1,24 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
-  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Cloud,
   Copy,
-  Package,
   Play,
   Sparkles,
   Users,
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import { AudioMixerPopover } from './components/AudioMixerPopover';
-import { BuildingInteriorModal } from './components/BuildingInteriorModal';
 import { ClassicBoard } from './components/ClassicBoard';
-import { EventModal } from './components/EventModal';
-import { GameBoard, type LiveActorMotion } from './components/GameBoard';
+import { type LiveActorMotion } from './components/GameBoard';
 import { MainMenu } from './components/MainMenu';
-import { PlayerDrawer } from './components/PlayerDrawer';
+import { ModernBoard } from './components/ModernBoard';
 import { PrivateGate } from './components/PrivateGate';
 import { auth } from './firebase/client';
 import {
@@ -46,7 +42,6 @@ import {
   dismissTopModal,
   endPlayerTurn,
   getActivePlayer,
-  getBestClothingTier,
   getGoalProgress,
   getSmartAlerts,
   isRentOfficeOpen,
@@ -55,7 +50,7 @@ import {
   type ActionResult,
   type NewPlayerInput,
 } from './game/engine';
-import { buildWalkWaypoints, sampleWalkPolyline, SIDEWALK_COORDS } from './game/townPath';
+import { buildWalkWaypoints } from './game/townPath';
 import type { EditionId, GameState, LocationId } from './game/types';
 
 export function App() {
@@ -75,8 +70,7 @@ export function App() {
   const [activeRoom, setActiveRoom] = useState<OnlineRoomRecord | null>(null);
   const [interiorSpeech, setInteriorSpeech] = useState('');
   const [statusMessage, setStatusMessage] = useState('Welcome to the Fast Lane! Click any storefront to begin.');
-  const [drawerTab, setDrawerTab] = useState<'goals' | 'inventory' | 'log' | null>(null);
-  const [classicStatusOverlay, setClassicStatusOverlay] = useState<'stats' | 'goals' | null>(null);
+  const [statusOverlay, setStatusOverlay] = useState<'stats' | 'goals' | null>(null);
   const [saveBadge, setSaveBadge] = useState<string | null>(null);
   const [actorMotion, setActorMotion] = useState<LiveActorMotion | null>(null);
   const [aiSpeed, setAiSpeed] = useState<1 | 2>(1);
@@ -245,14 +239,9 @@ export function App() {
       }
 
       if (e.key === 'Escape') {
-        if (drawerTab) {
+        if (statusOverlay) {
           e.preventDefault();
-          setDrawerTab(null);
-          return;
-        }
-        if (classicStatusOverlay) {
-          e.preventDefault();
-          setClassicStatusOverlay(null);
+          setStatusOverlay(null);
           return;
         }
         const top = gameState.pendingModals[0];
@@ -274,12 +263,12 @@ export function App() {
           if (res.sfx) soundEngine.playSfx(res.sfx);
           commitState(res.state, res.message);
         }
-      } else if (e.key === 'F4' && gameState.edition === 'classic') {
+      } else if (e.key === 'F4') {
         e.preventDefault();
-        setClassicStatusOverlay((cur) => (cur === 'stats' ? null : 'stats'));
-      } else if (e.key === 'F6' && gameState.edition === 'classic') {
+        setStatusOverlay((cur) => (cur === 'stats' ? null : 'stats'));
+      } else if (e.key === 'F6') {
         e.preventDefault();
-        setClassicStatusOverlay((cur) => (cur === 'goals' ? null : 'goals'));
+        setStatusOverlay((cur) => (cur === 'goals' ? null : 'goals'));
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -287,8 +276,8 @@ export function App() {
   });
 
   /**
-   * Smoothly animates a player's token along either the winding curved 5K Classic road
-   * OR the Modern cobblestone sidewalk loop with rhythmic step SFX!
+   * Smoothly animates a player's token along the winding curved 5K town walkway
+   * (shared perimeter curve for both Classic 1991 & Modern 5K boards!) with relaxed pacing!
    */
   const animateSidewalkWalk = (
     runId: number,
@@ -296,11 +285,11 @@ export function App() {
     fromLoc: LocationId,
     toLoc: LocationId,
     speedMult: number,
-    targetEdition: EditionId,
+    _targetEdition: EditionId,
     onDone: () => void
   ) => {
     const waypoints = buildWalkWaypoints(fromLoc, toLoc);
-    const stopCoords = targetEdition === 'classic' ? CLASSIC_STOP_COORDS : SIDEWALK_COORDS;
+    const stopCoords = CLASSIC_STOP_COORDS;
     if (waypoints.length <= 1) {
       const pt = stopCoords[toLoc];
       setActorMotion({
@@ -316,19 +305,16 @@ export function App() {
     }
 
     const hops = waypoints.length - 1;
-    const durationMs = Math.max(300, Math.round((hops * 240) / speedMult));
+    const durationMs = Math.max(580, Math.round((hops * 420) / speedMult));
     const startTs = performance.now();
-    let lastFootstepTs = startTs - 120;
-    const stepInterval = Math.round(175 / speedMult);
+    let lastFootstepTs = startTs - 180;
+    const stepInterval = Math.round(285 / speedMult);
 
     const frame = (now: number) => {
       if (animRunIdRef.current !== runId) return;
       const elapsed = now - startTs;
       const t = Math.min(1, elapsed / durationMs);
-      const sample =
-        targetEdition === 'classic'
-          ? sampleClassicCurve(fromLoc, toLoc, t)
-          : sampleWalkPolyline(waypoints, t);
+      const sample = sampleClassicCurve(fromLoc, toLoc, t);
 
       if (now - lastFootstepTs >= stepInterval && t < 0.96) {
         soundEngine.playSfx('footstep');
@@ -339,7 +325,7 @@ export function App() {
         playerId,
         x: sample.x,
         y: sample.y,
-        facingLeft: sample.facingLeft,
+        facingLeft: false,
         isWalking: t < 1,
         activeLocation: sample.locId,
       });
@@ -356,8 +342,8 @@ export function App() {
   };
 
   /**
-   * Choreographs Jones's turn LIVE on the town board so you watch his marble roll
-   * along the winding road while goofy animated Jones jogs around town!
+   * Choreographs Jones/Avery's turn LIVE on the town board so you watch their token glide
+   * along the winding road while they stride around town!
    */
   const playLiveAITurn = (startState: GameState) => {
     const plan = planAITurn(startState, false);
@@ -405,7 +391,7 @@ export function App() {
       persistState(resolved).catch(() => {});
     };
 
-    const stopCoords = startState.edition === 'classic' ? CLASSIC_STOP_COORDS : SIDEWALK_COORDS;
+    const stopCoords = CLASSIC_STOP_COORDS;
 
     const runStep = () => {
       if (animRunIdRef.current !== runId) return;
@@ -646,16 +632,14 @@ export function App() {
   const progress = getGoalProgress(activePlayer, gameState.stocks);
   const alerts = gameState.rules.fastLanePlus ? getSmartAlerts(gameState, activePlayer) : [];
   const topModal = gameState.pendingModals[0] || null;
-  const wearingBarrel = getBestClothingTier(activePlayer) === 'none';
 
   const handleSelectLocation = (locId: LocationId) => {
     if (!isMyTurn || actorMotion || activeAIPlan) return;
     soundEngine.unlock();
-    setClassicStatusOverlay(null);
+    setStatusOverlay(null);
 
-    // Quick-reject wrong apartment cleanly; in Classic mode, let Rent Office open its authentic "OFFICE CLOSED" porch!
+    // Quick-reject wrong apartment cleanly; both Classic & Modern open the illustrated "OFFICE CLOSED" entrance!
     if (
-      (locId === 'rent_office' && gameState.edition !== 'classic' && !isRentOfficeOpen(gameState, activePlayer)) ||
       (locId === 'low_cost_housing' && activePlayer.apartment !== 'low_cost') ||
       (locId === 'security_apts' && activePlayer.apartment !== 'security')
     ) {
@@ -667,19 +651,16 @@ export function App() {
 
     const commitArrival = () => {
       setActorMotion(null);
-      // In Classic mode, clicking a closed Rent Office shows the authentic "OFFICE CLOSED" porch without failing!
-      if (
-        gameState.edition === 'classic' &&
-        locId === 'rent_office' &&
-        !isRentOfficeOpen(gameState, activePlayer)
-      ) {
+      if (locId === 'rent_office' && !isRentOfficeOpen(gameState, activePlayer)) {
         const next = JSON.parse(JSON.stringify(gameState)) as GameState;
         const p = getActivePlayer(next);
         p.location = 'rent_office';
         p.insideLocation = true;
         soundEngine.playSfx('click');
-        setInteriorSpeech('Office Closed! Rent Office opens on Week ' + Math.ceil(next.week / 4) * 4 + '.');
-        commitState(next, `Rent Office is closed until Week ${Math.ceil(next.week / 4) * 4}.`);
+        const officeName = ed.locations.rent_office.shortName;
+        const openWk = Math.ceil(next.week / 4) * 4;
+        setInteriorSpeech(`Office Closed! ${officeName} opens on Week ${openWk}.`);
+        commitState(next, `${officeName} is closed until Week ${openWk}.`);
         return;
       }
 
@@ -705,11 +686,11 @@ export function App() {
       activePlayer.id,
       activePlayer.location,
       locId,
-      1.35,
+      1.0,
       gameState.edition,
       () => {
         if (animRunIdRef.current !== runId) return;
-        animTimerRef.current = window.setTimeout(commitArrival, 80);
+        animTimerRef.current = window.setTimeout(commitArrival, 110);
       }
     );
   };
@@ -727,7 +708,7 @@ export function App() {
   const handleEndTurn = () => {
     if (!isMyTurn || actorMotion || activeAIPlan) return;
     soundEngine.unlock();
-    setClassicStatusOverlay(null);
+    setStatusOverlay(null);
     const res = endPlayerTurn(gameState);
     if (res.state.pendingModals.length === 0) {
       soundEngine.playSfx('weekend');
@@ -752,427 +733,116 @@ export function App() {
   };
 
   // =========================================================================
-  // FULL-VIEWPORT 5K FAITHFUL CLASSIC 1991 EDITION!
+  // UNIFIED FULL-VIEWPORT 5K 16:9 ARCHITECTURE (CLASSIC 1991 & MODERN 5K!)
   // =========================================================================
-  if (gameState.edition === 'classic') {
-    const econPct = Math.round((1 + gameState.economyReading / 60) * 100);
-    return (
-      <div className="c5k-app-shell">
-        {/* Ultra-Slim Classic Sierra Top Bar (gives 96%+ of 2560x1440 / 5K screen to the Board!) */}
-        <header className="c5k-topbar">
-          <div className="c5k-topbar-left">
-            <button
-              type="button"
-              className="btn btn-outline btn-xs"
-              onClick={() => {
-                cancelAnimations();
-                setClassicStatusOverlay(null);
-                setGameState(null);
-                setActiveRoomId(null);
-              }}
-              title="Back to Main Menu"
-            >
-              <ArrowLeft size={14} /> <span className="desktop-only">Menu</span>
-            </button>
+  const isModern = gameState.edition === 'modern';
+  const econPct = Math.round((1 + gameState.economyReading / 60) * 100);
+  const sharedBoardProps = {
+    state: gameState,
+    canAct: isMyTurn && !activePlayer.insideLocation && !topModal && !actorMotion && !activeAIPlan && !statusOverlay,
+    isMyTurn,
+    actorMotion,
+    aiPlayback: activeAIPlan
+      ? {
+          aiName: activeAIPlan.aiPlayerName,
+          speed: aiSpeed,
+          onToggleSpeed: () => {
+            const nextSpd: 1 | 2 = aiSpeed === 1 ? 2 : 1;
+            aiSpeedRef.current = nextSpd;
+            setAiSpeed(nextSpd);
+          },
+          onSkip: skipLiveAITurn,
+        }
+      : null,
+    statusMessage,
+    interiorSpeech,
+    topModal,
+    statusOverlay,
+    alerts,
+    onSelectLocation: handleSelectLocation,
+    onBuildingAction: handleBuildingAction,
+    onLeaveBuilding: handleLeaveBuilding,
+    onEndTurn: handleEndTurn,
+    onDismissModal: handleDismissModal,
+    onReturnToMenu: () => {
+      cancelAnimations();
+      setStatusOverlay(null);
+      setGameState(null);
+      setActiveRoomId(null);
+    },
+    onSetStatusOverlay: setStatusOverlay,
+  };
 
-            <span className="c5k-top-player">
-              <strong>{activePlayer.name}</strong>
-              <span className="desktop-only" style={{ color: '#cbd5e1', marginLeft: 6 }}>
-                {activePlayer.job ? `${activePlayer.job.title} ($${activePlayer.job.wage}/hr)` : 'Unemployed'}
-              </span>
-            </span>
-
-            {gameState.mode === 'online' && (
-              <span className={`pill ${isMyTurn ? 'pill-sage' : 'pill-amber'}`}>
-                {isMyTurn ? 'Your Turn' : 'Watching Live'}
-              </span>
-            )}
-          </div>
-
-          <div className="c5k-topbar-right">
-            <span className="c5k-top-chip mono">
-              Cash <strong style={{ color: '#86efac' }}>${activePlayer.cash.toLocaleString()}</strong>
-            </span>
-            <span className="c5k-top-chip mono desktop-only">
-              Bank <strong>${activePlayer.bankBalance.toLocaleString()}</strong>
-            </span>
-            <span className="c5k-top-chip mono desktop-only">
-              Econ <strong>{econPct}%</strong>
-            </span>
-            {saveBadge && (
-              <span className="pill pill-teal desktop-only">
-                <Cloud size={11} /> {saveBadge}
-              </span>
-            )}
-            <button
-              type="button"
-              className={`btn btn-xs ${classicStatusOverlay === 'stats' ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setClassicStatusOverlay((v) => (v === 'stats' ? null : 'stats'))}
-              title="Statistics (F4)"
-            >
-              Stats
-            </button>
-            <button
-              type="button"
-              className={`btn btn-xs ${classicStatusOverlay === 'goals' ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setClassicStatusOverlay((v) => (v === 'goals' ? null : 'goals'))}
-              title="Goals Progress (F6)"
-            >
-              <Sparkles size={13} /> Goals ({progress.overallPct}%)
-            </button>
-            <AudioMixerPopover compact />
-          </div>
-        </header>
-
-        <main className="c5k-main-stage">
-          <ClassicBoard
-            state={gameState}
-            canAct={isMyTurn && !activePlayer.insideLocation && !topModal && !actorMotion && !activeAIPlan && !classicStatusOverlay}
-            isMyTurn={isMyTurn}
-            actorMotion={actorMotion}
-            aiPlayback={
-              activeAIPlan
-                ? {
-                    aiName: activeAIPlan.aiPlayerName,
-                    speed: aiSpeed,
-                    onToggleSpeed: () => {
-                      const nextSpd: 1 | 2 = aiSpeed === 1 ? 2 : 1;
-                      aiSpeedRef.current = nextSpd;
-                      setAiSpeed(nextSpd);
-                    },
-                    onSkip: skipLiveAITurn,
-                  }
-                : null
-            }
-            statusMessage={statusMessage}
-            interiorSpeech={interiorSpeech}
-            topModal={topModal}
-            statusOverlay={classicStatusOverlay}
-            alerts={alerts}
-            onSelectLocation={handleSelectLocation}
-            onBuildingAction={handleBuildingAction}
-            onLeaveBuilding={handleLeaveBuilding}
-            onEndTurn={handleEndTurn}
-            onDismissModal={handleDismissModal}
-            onReturnToMenu={() => {
+  return (
+    <div className={`c5k-app-shell ${isModern ? 'm5k-app-shell' : ''}`}>
+      <header className={`c5k-topbar ${isModern ? 'm5k-topbar' : ''}`}>
+        <div className="c5k-topbar-left">
+          <button
+            type="button"
+            className="btn btn-outline btn-xs"
+            onClick={() => {
               cancelAnimations();
-              setClassicStatusOverlay(null);
+              setStatusOverlay(null);
               setGameState(null);
               setActiveRoomId(null);
             }}
-            onSetStatusOverlay={setClassicStatusOverlay}
-          />
-        </main>
-      </div>
-    );
-  }
+            title="Back to Main Menu"
+          >
+            <ArrowLeft size={14} /> <span className="desktop-only">Menu</span>
+          </button>
 
-  const interiorElement =
-    activePlayer.insideLocation && isMyTurn && !topModal && !activeAIPlan ? (
-      <BuildingInteriorModal
-        state={gameState}
-        initialSpeech={interiorSpeech || ed.locations[activePlayer.location].greetings[0]}
-        onAction={handleBuildingAction}
-        onLeave={handleLeaveBuilding}
-      />
-    ) : null;
+          <span className="c5k-top-player">
+            <strong>{activePlayer.name}</strong>
+            <span className="desktop-only" style={{ color: isModern ? '#94a3b8' : '#cbd5e1', marginLeft: 6 }}>
+              {activePlayer.job ? `${activePlayer.job.title} ($${activePlayer.job.wage}/hr)` : isModern ? 'Seeking Role' : 'Unemployed'}
+            </span>
+          </span>
 
-  return (
-    <div className="game-shell">
-      {/* Top Sticky HUD */}
-      <header className="hud-bar">
-        <div className="hud-inner">
-          <div className="hud-player">
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => {
-                soundEngine.stopVoice();
-                cancelAnimations();
-                setGameState(null);
-                setActiveRoomId(null);
-              }}
-              title="Back to Main Menu"
-            >
-              <ArrowLeft size={15} />
-            </button>
+          {gameState.mode === 'online' && (
+            <span className={`pill ${isMyTurn ? 'pill-sage' : 'pill-amber'}`}>
+              {isMyTurn ? 'Your Turn' : 'Watching Live'}
+            </span>
+          )}
+        </div>
 
-            <img
-              className="hud-avatar"
-              style={{ borderColor: activePlayer.accentColor }}
-              src={
-                wearingBarrel
-                  ? '/assets/portraits/barrel_oops.webp'
-                  : `/assets/portraits/${activePlayer.avatarId}.webp`
-              }
-              alt={activePlayer.name}
-            />
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', lineHeight: 1.15 }}>
-                {activePlayer.name}
-                {gameState.mode === 'online' && (
-                  <span className={`pill ${isMyTurn ? 'pill-sage' : 'pill-amber'}`} style={{ marginLeft: 6 }}>
-                    {isMyTurn ? 'Your Turn' : 'Watching Live'}
-                  </span>
-                )}
-              </div>
-              <div style={{ fontSize: '0.73rem', color: 'var(--ink-soft)' }}>
-                {activePlayer.job ? `${activePlayer.job.title} ($${activePlayer.job.wage}/hr)` : 'Unemployed'}
-              </div>
-            </div>
-          </div>
-
-          <div className="hud-stats-strip">
-            <div className="stat-chip mono">
-              <span className="label">Cash</span>
-              <span style={{ color: 'var(--sage)' }}>${activePlayer.cash.toLocaleString()}</span>
-            </div>
-            <div className="stat-chip mono">
-              <span className="label">Bank</span>
-              <span>${activePlayer.bankBalance.toLocaleString()}</span>
-            </div>
-            <div className="stat-chip mono">
-              <span className="label">Net</span>
-              <span style={{ color: 'var(--teal)' }}>${progress.liquidAssets.toLocaleString()}</span>
-            </div>
-            {saveBadge && (
-              <span className="pill pill-teal desktop-only">
-                <Cloud size={12} /> {saveBadge}
-              </span>
-            )}
-            <AudioMixerPopover />
-            <button
-              type="button"
-              className="btn btn-outline btn-sm desktop-only"
-              onClick={() => setDrawerTab('goals')}
-            >
-              <Sparkles size={15} /> Goals ({progress.overallPct}%)
-            </button>
-          </div>
+        <div className="c5k-topbar-right">
+          <span className="c5k-top-chip mono">
+            Cash <strong style={{ color: '#86efac' }}>${activePlayer.cash.toLocaleString()}</strong>
+          </span>
+          <span className="c5k-top-chip mono desktop-only">
+            {isModern ? 'Vault' : 'Bank'} <strong>${activePlayer.bankBalance.toLocaleString()}</strong>
+          </span>
+          <span className="c5k-top-chip mono desktop-only">
+            Econ <strong>{econPct}%</strong>
+          </span>
+          {saveBadge && (
+            <span className="pill pill-teal desktop-only">
+              <Cloud size={11} /> {saveBadge}
+            </span>
+          )}
+          <button
+            type="button"
+            className={`btn btn-xs ${statusOverlay === 'stats' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setStatusOverlay((v) => (v === 'stats' ? null : 'stats'))}
+            title={isModern ? 'Portfolio & Status (F4)' : 'Statistics (F4)'}
+          >
+            {isModern ? 'Status' : 'Stats'}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-xs ${statusOverlay === 'goals' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setStatusOverlay((v) => (v === 'goals' ? null : 'goals'))}
+            title="Goals Progress (F6)"
+          >
+            <Sparkles size={13} /> Goals ({progress.overallPct}%)
+          </button>
+          <AudioMixerPopover compact />
         </div>
       </header>
 
-      {/* Main Board + Desktop Sidebar */}
-      <main className="game-main">
-        <GameBoard
-          state={gameState}
-          canAct={isMyTurn && !activePlayer.insideLocation && !topModal && !actorMotion && !activeAIPlan}
-          actorMotion={actorMotion}
-          aiPlayback={
-            activeAIPlan
-              ? {
-                  aiName: activeAIPlan.aiPlayerName,
-                  speed: aiSpeed,
-                  onToggleSpeed: () => {
-                    const nextSpd: 1 | 2 = aiSpeed === 1 ? 2 : 1;
-                    aiSpeedRef.current = nextSpd;
-                    setAiSpeed(nextSpd);
-                  },
-                  onSkip: skipLiveAITurn,
-                }
-              : null
-          }
-          statusMessage={statusMessage}
-          interiorOverlay={interiorElement}
-          onSelectLocation={handleSelectLocation}
-          onEndTurn={handleEndTurn}
-          onOpenGoals={() => setDrawerTab('goals')}
-        />
-
-        <aside className="game-sidebar desktop-only">
-          {/* Active Player 4 Goals Card */}
-          <div className="side-card">
-            <h3>
-              <span>{activePlayer.name}&apos;s Goals</span>
-              <span className="pill pill-teal mono">{progress.overallPct}%</span>
-            </h3>
-            {[
-              { label: 'Wealth', val: progress.values.wealth, goal: activePlayer.goals.wealth, pct: progress.percents.wealth, met: progress.met.wealth, color: '#0f6b64' },
-              { label: 'Happiness', val: progress.values.happiness, goal: activePlayer.goals.happiness, pct: progress.percents.happiness, met: progress.met.happiness, color: '#c2410c' },
-              { label: 'Education', val: progress.values.education, goal: activePlayer.goals.education, pct: progress.percents.education, met: progress.met.education, color: '#1d4ed8' },
-              { label: 'Career', val: progress.values.career, goal: activePlayer.goals.career, pct: progress.percents.career, met: progress.met.career, color: '#b4690e' },
-            ].map((g) => (
-              <div key={g.label} className="goal-row">
-                <div className="goal-row-head">
-                  <span>
-                    {g.met ? '★ ' : ''}
-                    {g.label}
-                  </span>
-                  <span className="mono">
-                    {g.val}/{g.goal}
-                  </span>
-                </div>
-                <div className="goal-track">
-                  <div className="goal-fill" style={{ width: `${g.pct}%`, background: g.color }} />
-                </div>
-              </div>
-            ))}
-
-            <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
-              <button type="button" className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setDrawerTab('goals')}>
-                Race Standings
-              </button>
-              <button type="button" className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setDrawerTab('inventory')}>
-                Inventory
-              </button>
-            </div>
-          </div>
-
-          {/* Smart Fast Lane+ Alerts */}
-          {alerts.length > 0 && (
-            <div className="side-card" style={{ background: 'var(--amber-soft)', borderColor: 'rgba(180, 105, 14, 0.3)' }}>
-              <h3 style={{ color: '#92400e', fontSize: '0.94rem' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <AlertTriangle size={15} /> Weekly Checklist
-                </span>
-              </h3>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.8rem', color: '#78350f', lineHeight: 1.5 }}>
-                {alerts.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Standings Preview */}
-          <div className="side-card">
-            <h3>Race Standings</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {gameState.players.map((p) => {
-                const pr = getGoalProgress(p, gameState.stocks);
-                return (
-                  <div
-                    key={p.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '6px 8px',
-                      borderRadius: 10,
-                      background: p.id === activePlayer.id ? 'var(--teal-soft)' : 'var(--bg-parchment)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <img
-                        src={`/assets/portraits/${p.avatarId}.webp`}
-                        alt={p.name}
-                        style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }}
-                      />
-                      <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>{p.name}</span>
-                    </div>
-                    <span className="mono" style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--teal-dark)' }}>
-                      {pr.overallPct}%
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Live Town Feed (fills tall desktop screens cleanly) */}
-          <div className="side-card side-feed-card">
-            <h3>
-              <span>Town Feed</span>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setDrawerTab('log')}>
-                Full Log
-              </button>
-            </h3>
-            {gameState.activityLog.length === 0 ? (
-              <div style={{ fontSize: '0.78rem', color: 'var(--ink-soft)' }}>
-                Your moves, raises, and town news will appear here.
-              </div>
-            ) : (
-              <div className="side-feed-list">
-                {gameState.activityLog.slice(0, 14).map((entry, idx) => (
-                  <div key={`${entry.week}_${idx}`} className="side-feed-item">
-                    <span className="mono" style={{ fontWeight: 800, color: 'var(--teal-dark)' }}>
-                      W{entry.week}
-                    </span>{' '}
-                    <strong>{entry.playerName}:</strong> {entry.text}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </aside>
-
-        {/* Compact Mobile-Only Goals & Checklist Strip below Town Diorama */}
-        <section className="mobile-summary-strip">
-          <div className="side-card" style={{ padding: '10px 12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
-              <strong className="display" style={{ fontSize: '0.94rem' }}>
-                {activePlayer.name}&apos;s Goals
-              </strong>
-              <span className="pill pill-teal mono">{progress.overallPct}% overall</span>
-            </div>
-            <div className="mobile-goals-2x2">
-              {[
-                { label: 'Wealth', val: progress.values.wealth, goal: activePlayer.goals.wealth, pct: progress.percents.wealth, color: '#0f6b64' },
-                { label: 'Happiness', val: progress.values.happiness, goal: activePlayer.goals.happiness, pct: progress.percents.happiness, color: '#c2410c' },
-                { label: 'Education', val: progress.values.education, goal: activePlayer.goals.education, pct: progress.percents.education, color: '#1d4ed8' },
-                { label: 'Career', val: progress.values.career, goal: activePlayer.goals.career, pct: progress.percents.career, color: '#b4690e' },
-              ].map((g) => (
-                <div key={g.label}>
-                  <div className="goal-row-head" style={{ fontSize: '0.72rem' }}>
-                    <span>{g.label}</span>
-                    <span className="mono">{g.val}/{g.goal}</span>
-                  </div>
-                  <div className="goal-track" style={{ height: 6 }}>
-                    <div className="goal-fill" style={{ width: `${g.pct}%`, background: g.color }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-            {alerts.length > 0 && (
-              <div style={{ marginTop: 8, paddingTop: 7, borderTop: '1px solid var(--border)', fontSize: '0.74rem', color: '#92400e', fontWeight: 700 }}>
-                ⚠ {alerts[0]}
-              </div>
-            )}
-          </div>
-        </section>
+      <main className={`c5k-main-stage ${isModern ? 'm5k-main-stage' : ''}`}>
+        {isModern ? <ModernBoard {...sharedBoardProps} /> : <ClassicBoard {...sharedBoardProps} />}
       </main>
-
-      {/* Mobile Persistent Bottom Dock */}
-      <nav className="mobile-dock" aria-label="Quick controls">
-        <button type="button" className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setDrawerTab('goals')}>
-          <Sparkles size={15} /> Goals ({progress.overallPct}%)
-        </button>
-        <button type="button" className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setDrawerTab('inventory')}>
-          <Package size={15} /> Life
-        </button>
-        {alerts.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-amber btn-sm"
-            onClick={() => setStatusMessage(alerts[0])}
-            title={alerts.join(' | ')}
-          >
-            <AlertTriangle size={15} /> {alerts.length}
-          </button>
-        )}
-      </nav>
-
-      {/* Turn Event / Weekend / Wild Willy / Newspaper / Victory Modal */}
-      {topModal && (
-        <EventModal
-          modal={topModal}
-          onDismiss={handleDismissModal}
-          onReturnToMenu={() => {
-            cancelAnimations();
-            setGameState(null);
-            setActiveRoomId(null);
-          }}
-        />
-      )}
-
-      {/* Goals, Inventory & Town Feed Drawer */}
-      {drawerTab && (
-        <PlayerDrawer
-          state={gameState}
-          initialTab={drawerTab}
-          onClose={() => setDrawerTab(null)}
-        />
-      )}
     </div>
   );
 }

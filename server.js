@@ -525,7 +525,12 @@ if (fs.existsSync(distDir)) {
     express.static(distDir, {
       maxAge: '1d',
       setHeaders(res, filePath) {
-        if (filePath.endsWith('index.html')) {
+        if (
+          filePath.endsWith('index.html') ||
+          filePath.includes('/assets/classic/') ||
+          filePath.includes('/assets/modern/') ||
+          filePath.includes('/assets/audio/')
+        ) {
           res.setHeader('Cache-Control', 'no-cache');
         }
       },

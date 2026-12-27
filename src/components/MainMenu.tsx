@@ -402,65 +402,51 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
-                {edition === 'classic' ? 'Select Your Classic Character' : 'Choose Avatar'}
+                {edition === 'classic' ? 'Select Your Classic Character' : 'Select Your Modern Character'}
               </label>
-              {edition === 'classic' ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-                  {(
-                    [
-                      { id: 1, label: 'Cool Guy', bg: '#dbeafe', dot: '#22c55e' },
-                      { id: 2, label: 'Pink Tee', bg: '#fef9c3', dot: '#ef4444' },
-                      { id: 3, label: 'Classic Dad', bg: '#f3e8ff', dot: '#3b82f6' },
-                      { id: 4, label: 'Sunny', bg: '#ccfbf1', dot: '#f59e0b' },
-                    ] as const
-                  ).map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setClassicCharId(c.id)}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 4,
-                        padding: '6px 4px',
-                        borderRadius: 10,
-                        border: classicCharId === c.id ? '2.5px solid #0f6b64' : '1.5px solid var(--border-strong)',
-                        background: c.bg,
-                        boxShadow: classicCharId === c.id ? '0 0 0 2px rgba(15,107,100,0.22)' : 'none',
-                      }}
-                    >
-                      <img
-                        src={`/assets/classic/char_${c.id}.webp`}
-                        alt={c.label}
-                        style={{ height: 58, width: 'auto', objectFit: 'contain' }}
-                      />
-                      <span style={{ fontSize: '0.7rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.dot, display: 'inline-block' }} />
-                        {c.label}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ display: 'flex', gap: 10 }}>
-                  {(['avatar_player1', 'avatar_player2'] as const).map((av) => (
-                    <button
-                      key={av}
-                      type="button"
-                      className={`btn btn-sm ${avatarId === av ? 'btn-primary' : 'btn-outline'}`}
-                      onClick={() => setAvatarId(av)}
-                    >
-                      <img
-                        src={`/assets/portraits/${av}.webp`}
-                        alt={av}
-                        style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }}
-                      />
-                      {av === 'avatar_player1' ? 'Portrait A' : 'Portrait B'}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                {(edition === 'classic'
+                  ? ([
+                      { id: 1, label: 'Cool Guy', img: '/assets/classic/char_1.webp', bg: '#dbeafe', dot: '#22c55e' },
+                      { id: 2, label: 'Pink Tee', img: '/assets/classic/char_2.webp', bg: '#fef9c3', dot: '#ef4444' },
+                      { id: 3, label: 'Classic Dad', img: '/assets/classic/char_3.webp', bg: '#f3e8ff', dot: '#3b82f6' },
+                      { id: 4, label: 'Sunny', img: '/assets/classic/char_4.webp', bg: '#ccfbf1', dot: '#f59e0b' },
+                    ] as const)
+                  : ([
+                      { id: 1, label: 'Maya', img: '/assets/modern/char_m1.webp', bg: '#dcfce7', dot: '#14b8a6' },
+                      { id: 2, label: 'Liam', img: '/assets/modern/char_m2.webp', bg: '#ffedd5', dot: '#f97316' },
+                      { id: 3, label: 'Zoe', img: '/assets/modern/char_m3.webp', bg: '#fef9c3', dot: '#eab308' },
+                      { id: 4, label: 'Devon', img: '/assets/modern/char_m4.webp', bg: '#dbeafe', dot: '#3b82f6' },
+                    ] as const)
+                ).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setClassicCharId(c.id)}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '6px 4px',
+                      borderRadius: 10,
+                      border: classicCharId === c.id ? '2.5px solid #0f6b64' : '1.5px solid var(--border-strong)',
+                      background: c.bg,
+                      boxShadow: classicCharId === c.id ? '0 0 0 2px rgba(15,107,100,0.22)' : 'none',
+                    }}
+                  >
+                    <img
+                      src={c.img}
+                      alt={c.label}
+                      style={{ height: 58, width: 'auto', objectFit: 'contain' }}
+                    />
+                    <span style={{ fontSize: '0.7rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.dot, display: 'inline-block' }} />
+                      {c.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

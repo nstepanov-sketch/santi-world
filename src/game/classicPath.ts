@@ -20,17 +20,17 @@ export interface ClassicBuildingHotspot {
  * (`public/assets/classic/board_5k.webp`, 2688x1512, 16:9).
  */
 export const CLASSIC_CENTER_FRAME = {
-  left: 21.43,
-  top: 22.49,
-  width: 56.77,
-  height: 55.82,
+  left: 22.84,
+  top: 23.61,
+  width: 54.09,
+  height: 47.22,
 };
 
 export const CLASSIC_CLOCK_DIAL = {
-  cx: 49.85,
-  cy: 87.35,
+  cx: 49.98,
+  cy: 87.2,
   width: 5.95,
-  height: 9.4,
+  height: 10.15,
 };
 
 export const CLASSIC_CALCULATOR_BOX = {
@@ -51,9 +51,9 @@ export const CLASSIC_HOTSPOTS: ClassicBuildingHotspot[] = [
   { id: 'monolith_burgers', left: 79.2, top: 19.0, width: 19.0, height: 21.4, zIndex: 5 },
   { id: 'qt_clothing',      left: 79.2, top: 40.5, width: 19.0, height: 19.5, zIndex: 5 },
   { id: 'socket_city',      left: 79.0, top: 65.5, width: 19.2, height: 28.8, zIndex: 5 },
-  // Bottom Row (Right -> Left, flanking Stone Town Clock at bottom-center)
-  { id: 'hitech_u',         left: 59.6, top: 71.5, width: 19.0, height: 23.5, zIndex: 5 },
-  { id: 'employment_office',left: 21.5, top: 75.5, width: 18.6, height: 19.5, zIndex: 5 },
+  // Bottom Row (Right -> Left, flanking Stone Town Clock at bottom-center — 100% unobstructed!)
+  { id: 'hitech_u',         left: 59.4, top: 71.4, width: 19.2, height: 23.0, zIndex: 5 },
+  { id: 'employment_office',left: 22.0, top: 72.6, width: 18.0, height: 21.8, zIndex: 5 },
   // Left Column (Bottom -> Top)
   { id: 'factory',          left: 2.0,  top: 70.0, width: 18.6, height: 26.8, zIndex: 6 },
   { id: 'bank',             left: 2.0,  top: 46.5, width: 14.5, height: 23.5, zIndex: 7 },

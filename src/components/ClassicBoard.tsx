@@ -174,13 +174,10 @@ export const ClassicBoard: React.FC<ClassicBoardProps> = ({
           </div>
         ))}
 
-        {/* Full-Body 5K HD Character (or Goofy Animated Jones!) Striding in Center */}
-        <div
-          className={`c5k-walk-actor ${isWalkingNow ? 'is-striding' : 'is-idle'} ${
-            actorMotion?.facingLeft ? 'face-left' : ''
-          }`}
-        >
+        {/* Full-Body 5K HD Character (or Goofy Animated Jones!) Striding Forward Without Mirroring */}
+        <div className={`c5k-walk-actor ${isWalkingNow ? 'is-striding' : 'is-idle'}`}>
           <img src={activeCharImg} alt={activePlayer.name} draggable={false} />
+          <span className="c5k-walk-shadow" aria-hidden="true" />
         </div>
 
         {/* Live Action / Jones Speech Ribbon */}
