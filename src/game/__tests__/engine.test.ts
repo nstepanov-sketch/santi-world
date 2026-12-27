@@ -24,15 +24,34 @@ import {
   workShift,
 } from '../engine.ts';
 import { planAITurn, runAITurn } from '../ai.ts';
+import { CLASSIC_CENTER_FRAME, sampleClassicCurve } from '../classicPath.ts';
 import { buildWalkWaypoints, sampleWalkPolyline } from '../townPath.ts';
 
-test('Classic 1991 and Modern editions both define 13 locations, 11 degrees, and 39 jobs', () => {
+test('Classic 1991 and Modern editions both define 13 locations, 11 degrees, and 37 verified jobs', () => {
   for (const edId of ['classic', 'modern'] as const) {
     const ed = EDITIONS[edId];
     assert.equal(ed.locationOrder.length, 13);
     assert.equal(ed.degreeOrder.length, 11);
-    assert.equal(ed.jobs.length, 39);
+    assert.equal(ed.jobs.length, 37);
     assert.equal(ed.stockOrder.length, 6);
+  }
+});
+
+test('Classic 5K curved marble road stays cleanly outside the center framed window', () => {
+  for (const [from, to] of [
+    ['low_cost_housing', 'employment_office'],
+    ['zmart', 'factory'],
+    ['blacks_market', 'socket_city'],
+  ] as const) {
+    for (let i = 0; i <= 20; i++) {
+      const s = sampleClassicCurve(from, to, i / 20);
+      const insideCenter =
+        s.x > CLASSIC_CENTER_FRAME.left + 1 &&
+        s.x < CLASSIC_CENTER_FRAME.left + CLASSIC_CENTER_FRAME.width - 1 &&
+        s.y > CLASSIC_CENTER_FRAME.top + 1 &&
+        s.y < CLASSIC_CENTER_FRAME.top + CLASSIC_CENTER_FRAME.height - 1;
+      assert.equal(insideCenter, false, `Marble cut inside center box at (${s.x}, ${s.y})`);
+    }
   }
 });
 

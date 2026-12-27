@@ -10,7 +10,6 @@ import {
   ShoppingBag,
   Sparkles,
   TrendingUp,
-  Volume2,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { EDITIONS, STOCK_ORDER } from '../game/editions';
@@ -92,7 +91,6 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
   const loc = ed.locations[player.location];
 
   const [speech, setSpeech] = useState(initialSpeech);
-  const [isSpeaking, setIsSpeaking] = useState(false);
 
   // Employment 3-tab state (Default: By Location!)
   const [empTab, setEmpTab] = useState<'location' | 'eligible' | 'pay'>('location');
@@ -120,15 +118,9 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
     setSpeech(initialSpeech);
   }, [initialSpeech]);
 
-  useEffect(() => {
-    soundEngine.setSpeakingListener(setIsSpeaking);
-    return () => soundEngine.setSpeakingListener(null);
-  }, []);
-
   const run = (res: ActionResult) => {
     if (res.voiceQuote) {
       setSpeech(res.voiceQuote);
-      soundEngine.speak(res.voiceQuote, loc.clerkVoice);
     } else if (res.message) {
       setSpeech(res.message);
     }
@@ -1023,24 +1015,14 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
       <div className="modal-sheet sierra-interior-sheet">
         {/* Mobile Compact Illustrated Header (hidden on wide desktop where left clerk stage renders) */}
         <div className="interior-header mobile-interior-header">
-          <div className={`clerk-portrait-wrap ${isSpeaking ? 'speaking' : ''}`}>
+          <div className="clerk-portrait-wrap">
             <img className="clerk-portrait" src={loc.clerkPortrait} alt={loc.clerkName} />
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-              <h2 className="display" style={{ margin: 0, fontSize: '1.12rem', lineHeight: 1.15 }}>
-                {loc.name}
-              </h2>
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                onClick={() => soundEngine.speak(speech, loc.clerkVoice)}
-                title="Replay clerk voice"
-              >
-                <Volume2 size={14} />
-              </button>
-            </div>
+            <h2 className="display" style={{ margin: 0, fontSize: '1.12rem', lineHeight: 1.15 }}>
+              {loc.name}
+            </h2>
             <div className="speech-strip">&ldquo;{speech}&rdquo;</div>
           </div>
         </div>
@@ -1058,20 +1040,10 @@ export const BuildingInteriorModal: React.FC<BuildingInteriorModalProps> = ({
                   {loc.clerkName}
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-outline btn-xs"
-                style={{ marginLeft: 'auto' }}
-                onClick={() => soundEngine.speak(speech, loc.clerkVoice)}
-                title="Replay clerk voice"
-              >
-                <Volume2 size={14} />
-              </button>
             </div>
 
-            <div className={`clerk-big-frame ${isSpeaking ? 'speaking' : ''}`}>
+            <div className="clerk-big-frame">
               <img src={loc.clerkPortrait} alt={loc.clerkName} className="clerk-big-art" />
-              {isSpeaking && <span className="clerk-talking-badge">Speaking</span>}
             </div>
 
             <div className="clerk-comic-bubble">

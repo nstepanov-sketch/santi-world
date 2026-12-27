@@ -90,8 +90,10 @@ export interface PlayerState {
   name: string;
   email?: string;
   avatarId: 'avatar_player1' | 'avatar_player2' | 'jones_rival';
+  classicCharacterId?: 1 | 2 | 3 | 4;
   accentColor: string;
   isAI: boolean;
+  aiDifficulty?: 'easy' | 'fair' | 'hard';
   goals: PlayerGoals;
   hasWon: boolean;
   wonWeek?: number;

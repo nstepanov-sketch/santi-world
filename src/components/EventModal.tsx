@@ -21,7 +21,6 @@ export const EventModal: React.FC<EventModalProps> = ({
         break;
       case 'wild_willy':
         soundEngine.playSfx('willy');
-        soundEngine.speak(modal.title, 'willy');
         break;
       case 'lottery':
         soundEngine.playSfx('lottery');
@@ -37,7 +36,6 @@ export const EventModal: React.FC<EventModalProps> = ({
         break;
       case 'victory':
         soundEngine.playSfx('victory');
-        soundEngine.speak(modal.title, 'narrator');
         break;
       case 'newspaper':
         soundEngine.playSfx('newspaper');
@@ -45,7 +43,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       default:
         soundEngine.playSfx('click');
     }
-  }, [modal.id, modal.kind, modal.title]);
+  }, [modal.id, modal.kind]);
 
   const isNewspaper = modal.kind === 'newspaper' || modal.kind === 'crash';
   const isVictory = modal.kind === 'victory';

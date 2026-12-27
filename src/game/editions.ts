@@ -52,7 +52,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Low-Cost Apts',
     tagline: 'Cheap rent, cozy vibes — watch out for Wild Willy!',
     image: '/assets/buildings/low_cost_housing.webp',
-    clerkPortrait: '/assets/portraits/clerk_rent.webp',
+    clerkPortrait: '/assets/classic/clerk_rent.webp',
     clerkName: 'Home Sweet Walk-Up',
     clerkVoice: 'narrator',
     accent: '#b45309',
@@ -67,7 +67,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Pawn Shop',
     tagline: 'Pawn durables for emergency cash or hunt bargains.',
     image: '/assets/buildings/pawn_shop.webp',
-    clerkPortrait: '/assets/portraits/clerk_pawn.webp',
+    clerkPortrait: '/assets/classic/clerk_pawn.webp',
     clerkName: 'Pawn Broker',
     clerkVoice: 'pawn',
     accent: '#9f1239',
@@ -87,7 +87,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Z-Mart',
     tagline: 'Six rotating weekly bargains, rare books, tickets & junk.',
     image: '/assets/buildings/zmart.webp',
-    clerkPortrait: '/assets/portraits/clerk_zmart.webp',
+    clerkPortrait: '/assets/classic/clerk_zmart.webp',
     clerkName: 'Z-Mart Clerk',
     clerkVoice: 'zmart',
     accent: '#ea580c',
@@ -113,7 +113,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Monolith Burgers',
     tagline: 'Fast food meals, shakes, and guaranteed starter jobs!',
     image: '/assets/buildings/monolith_burgers.webp',
-    clerkPortrait: '/assets/portraits/clerk_burgers.webp',
+    clerkPortrait: '/assets/classic/clerk_burgers.webp',
     clerkName: 'Burger Clerk',
     clerkVoice: 'burgers',
     accent: '#dc2626',
@@ -139,7 +139,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'QT Clothing',
     tagline: 'Long-lasting uniforms, dress clothes & Business Suits.',
     image: '/assets/buildings/qt_clothing.webp',
-    clerkPortrait: '/assets/portraits/clerk_clothing.webp',
+    clerkPortrait: '/assets/classic/clerk_clothing.webp',
     clerkName: 'QT Stylist',
     clerkVoice: 'clothing',
     accent: '#0f766e',
@@ -165,7 +165,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Socket City',
     tagline: 'Premium appliances, Hot Tubs, Refrigerators & Computers.',
     image: '/assets/buildings/socket_city.webp',
-    clerkPortrait: '/assets/portraits/clerk_socket.webp',
+    clerkPortrait: '/assets/classic/clerk_socket.webp',
     clerkName: 'Socket Salesman',
     clerkVoice: 'socket',
     accent: '#1d4ed8',
@@ -191,7 +191,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Hi-Tech U',
     tagline: 'Enroll & study 11 degrees to unlock elite careers.',
     image: '/assets/buildings/hitech_u.webp',
-    clerkPortrait: '/assets/portraits/clerk_professor.webp',
+    clerkPortrait: '/assets/classic/clerk_professor.webp',
     clerkName: 'Dean of Hi-Tech U',
     clerkVoice: 'professor',
     accent: '#7c2d12',
@@ -209,9 +209,9 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     ringIndex: 7,
     name: 'ACNE Employment',
     shortName: 'Employment',
-    tagline: 'Apply for 38 jobs across town or ask for a Raise.',
+    tagline: 'Apply for jobs across town or ask for a Raise.',
     image: '/assets/buildings/employment_office.webp',
-    clerkPortrait: '/assets/portraits/clerk_employment.webp',
+    clerkPortrait: '/assets/classic/clerk_employment.webp',
     clerkName: 'Employment Agent',
     clerkVoice: 'employment',
     accent: '#b45309',
@@ -231,8 +231,8 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'The Factory',
     tagline: 'Industrial powerhouse with the highest-paying roles.',
     image: '/assets/buildings/factory.webp',
-    clerkPortrait: '/assets/portraits/clerk_employment.webp',
-    clerkName: 'Floor Foreman',
+    clerkPortrait: '/assets/classic/clerk_factory.webp',
+    clerkName: 'Factory Supervisor',
     clerkVoice: 'rent',
     accent: '#9a3412',
     isWorkplace: true,
@@ -248,7 +248,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'P.I.G.G.Y. Bank',
     tagline: 'Savings, Loans & Stock Broker — watch for Wild Willy outside!',
     image: '/assets/buildings/bank.webp',
-    clerkPortrait: '/assets/portraits/clerk_bank.webp',
+    clerkPortrait: '/assets/classic/clerk_bank.webp',
     clerkName: 'Bank Manager',
     clerkVoice: 'bank',
     accent: '#065f46',
@@ -266,9 +266,9 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     ringIndex: 10,
     name: "Black's Market",
     shortName: "Black's Market",
-    tagline: 'Fresh groceries, Weekly Lottery & Daily Gazette.',
+    tagline: 'Fresh groceries, Weekly Lottery & Daily News.',
     image: '/assets/buildings/blacks_market.webp',
-    clerkPortrait: '/assets/portraits/clerk_market.webp',
+    clerkPortrait: '/assets/classic/clerk_market.webp',
     clerkName: "Black's Grocer",
     clerkVoice: 'market',
     accent: '#15803d',
@@ -294,7 +294,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Le Security',
     tagline: 'Gated luxury residence — 100% safe from Wild Willy!',
     image: '/assets/buildings/security_apts.webp',
-    clerkPortrait: '/assets/portraits/clerk_rent.webp',
+    clerkPortrait: '/assets/classic/clerk_rent.webp',
     clerkName: 'Le Security Concierge',
     clerkVoice: 'bank',
     accent: '#0369a1',
@@ -309,7 +309,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
     shortName: 'Rent Office',
     tagline: 'Pay monthly rent on Week 4, extend, or switch apartments.',
     image: '/assets/buildings/rent_office.webp',
-    clerkPortrait: '/assets/portraits/clerk_rent.webp',
+    clerkPortrait: '/assets/classic/clerk_rent.webp',
     clerkName: 'Rent Officer',
     clerkVoice: 'rent',
     accent: '#a16207',
@@ -327,6 +327,7 @@ const CLASSIC_LOCATIONS: Record<LocationId, LocationDefinition> = {
 const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   low_cost_housing: {
     ...CLASSIC_LOCATIONS.low_cost_housing,
+    clerkPortrait: '/assets/portraits/clerk_rent.webp',
     name: 'Micro-Loft Studios',
     shortName: 'Micro-Lofts',
     tagline: 'Affordable starter loft — watch out for Porch Pirate Phil!',
@@ -335,6 +336,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   pawn_shop: {
     ...CLASSIC_LOCATIONS.pawn_shop,
+    clerkPortrait: '/assets/portraits/clerk_pawn.webp',
     name: 'Re-Sell Exchange',
     shortName: 'Re-Sell Hub',
     tagline: 'Flip gear for quick cash or snag authenticated pre-owned steals.',
@@ -347,6 +349,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   zmart: {
     ...CLASSIC_LOCATIONS.zmart,
+    clerkPortrait: '/assets/portraits/clerk_zmart.webp',
     name: 'DropShop Outlet',
     shortName: 'DropShop',
     tagline: 'Six flash-sale deals every week — plus study guides & event passes.',
@@ -364,6 +367,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   monolith_burgers: {
     ...CLASSIC_LOCATIONS.monolith_burgers,
+    clerkPortrait: '/assets/portraits/clerk_burgers.webp',
     name: 'Roast & Bite Café',
     shortName: 'Roast & Bite',
     tagline: 'Artisan bowls, smash burgers, cold brew & instant barista shifts.',
@@ -381,6 +385,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   qt_clothing: {
     ...CLASSIC_LOCATIONS.qt_clothing,
+    clerkPortrait: '/assets/portraits/clerk_clothing.webp',
     name: 'Threads Studio',
     shortName: 'Threads Studio',
     tagline: 'Capsule streetwear, smart-casual looks & Executive Tailoring.',
@@ -398,6 +403,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   socket_city: {
     ...CLASSIC_LOCATIONS.socket_city,
+    clerkPortrait: '/assets/portraits/clerk_socket.webp',
     name: 'Circuit Lab',
     shortName: 'Circuit Lab',
     tagline: 'Flagship appliances, Smart Sauna, Studio Rig & Smart Fridge.',
@@ -415,6 +421,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   hitech_u: {
     ...CLASSIC_LOCATIONS.hitech_u,
+    clerkPortrait: '/assets/portraits/clerk_professor.webp',
     name: 'Apex Academy',
     shortName: 'Apex Academy',
     tagline: '11 stackable certifications & fellowships to unlock top roles.',
@@ -427,9 +434,10 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   employment_office: {
     ...CLASSIC_LOCATIONS.employment_office,
+    clerkPortrait: '/assets/portraits/clerk_employment.webp',
     name: 'Talent Hub',
     shortName: 'Talent Hub',
-    tagline: 'Interview across 38 modern roles or negotiate a merit raise.',
+    tagline: 'Interview across 37 modern roles or negotiate a merit raise.',
     clerkName: 'Head Recruiter',
     greetings: [
       'Welcome to Talent Hub! Let us match your credentials with today\'s hottest pay bands.',
@@ -439,6 +447,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   factory: {
     ...CLASSIC_LOCATIONS.factory,
+    clerkPortrait: '/assets/portraits/clerk_employment.webp',
     name: 'CloudCorp Campus',
     shortName: 'CloudCorp HQ',
     tagline: 'Flagship tech campus featuring the highest salaries in town.',
@@ -447,6 +456,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   bank: {
     ...CLASSIC_LOCATIONS.bank,
+    clerkPortrait: '/assets/portraits/clerk_bank.webp',
     name: 'Vanguard Vault',
     shortName: 'Vanguard Vault',
     tagline: 'High-yield vault, credit lines & Live ETF/Market Desk.',
@@ -459,6 +469,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   blacks_market: {
     ...CLASSIC_LOCATIONS.blacks_market,
+    clerkPortrait: '/assets/portraits/clerk_market.webp',
     name: 'GreenLeaf Market',
     shortName: 'GreenLeaf Mkt',
     tagline: 'Organic meal prep, Weekly Raffle & Morning Briefing.',
@@ -476,6 +487,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   security_apts: {
     ...CLASSIC_LOCATIONS.security_apts,
+    clerkPortrait: '/assets/portraits/clerk_rent.webp',
     name: 'Skyline Suites',
     shortName: 'Skyline Suites',
     tagline: 'Smart-key luxury penthouse suites — 100% porch-pirate proof!',
@@ -484,6 +496,7 @@ const MODERN_LOCATIONS: Record<LocationId, LocationDefinition> = {
   },
   rent_office: {
     ...CLASSIC_LOCATIONS.rent_office,
+    clerkPortrait: '/assets/portraits/clerk_rent.webp',
     name: 'Leasing Concierge',
     shortName: 'Leasing Office',
     tagline: 'Settle monthly lease on Week 4, request grace week, or upgrade.',
@@ -516,21 +529,21 @@ const CLASSIC_DEGREES: Record<DegreeId, DegreeDefinition> = {
     name: 'Business Administration',
     shortName: 'Business Admin',
     prerequisite: 'junior_college',
-    description: 'Key credential for Bank Manager, Broker, and Factory General Manager.',
+    description: 'Key credential for Bank Manager, Investment Broker, and Factory General Manager.',
   },
   academic: {
     id: 'academic',
     name: 'Academic',
     shortName: 'Academic',
     prerequisite: 'junior_college',
-    description: 'Unlocks Hi-Tech U Teacher, Bank Broker (with Business Admin) & Graduate School.',
+    description: 'Unlocks Hi-Tech U Teacher, Investment Broker (with Business Admin) & Graduate School.',
   },
   electronics: {
     id: 'electronics',
     name: 'Electronics',
     shortName: 'Electronics',
     prerequisite: 'trade_school',
-    description: 'Unlocks Socket City Repairman and Socket City Manager.',
+    description: 'Unlocks Socket City Electronics Repair and Socket City Manager.',
   },
   pre_engineering: {
     id: 'pre_engineering',
@@ -590,31 +603,30 @@ const MODERN_DEGREES: Record<DegreeId, DegreeDefinition> = {
   publishing: { ...CLASSIC_DEGREES.publishing, name: 'Keynote Author', shortName: 'Keynote Auth', description: 'Final 11th credential — reaches 100 Education Score!' },
 };
 
+// Exact 37 jobs verified directly from the 1991 original Employment Office employer screens!
 const CLASSIC_JOBS: JobDefinition[] = [
-  // Monolith Burgers
+  // Z-Mart Discount (3)
+  { id: 'zm_clerk', locationId: 'zmart', title: 'Clerk', baseWage: 5, reqExperience: 10, reqDependability: 10, reqDegrees: [], uniform: 'casual' },
+  { id: 'zm_asst', locationId: 'zmart', title: 'Assistant Manager', baseWage: 7, reqExperience: 20, reqDependability: 20, reqDegrees: [], uniform: 'dress' },
+  { id: 'zm_mgr', locationId: 'zmart', title: 'Manager', baseWage: 8, reqExperience: 30, reqDependability: 30, reqDegrees: ['junior_college'], uniform: 'business' },
+  // Monolith Burgers (4)
   { id: 'mb_cook', locationId: 'monolith_burgers', title: 'Cook', baseWage: 5, reqExperience: 0, reqDependability: 10, reqDegrees: [], uniform: 'casual', alwaysAccept: true },
   { id: 'mb_clerk', locationId: 'monolith_burgers', title: 'Clerk', baseWage: 6, reqExperience: 10, reqDependability: 20, reqDegrees: [], uniform: 'casual' },
   { id: 'mb_asst', locationId: 'monolith_burgers', title: 'Assistant Manager', baseWage: 7, reqExperience: 20, reqDependability: 30, reqDegrees: [], uniform: 'casual' },
   { id: 'mb_mgr', locationId: 'monolith_burgers', title: 'Manager', baseWage: 8, reqExperience: 30, reqDependability: 40, reqDegrees: ['junior_college'], uniform: 'dress' },
-  // Z-Mart
-  { id: 'zm_clerk', locationId: 'zmart', title: 'Clerk', baseWage: 5, reqExperience: 10, reqDependability: 10, reqDegrees: [], uniform: 'casual' },
-  { id: 'zm_asst', locationId: 'zmart', title: 'Assistant Manager', baseWage: 7, reqExperience: 20, reqDependability: 20, reqDegrees: [], uniform: 'dress' },
-  { id: 'zm_mgr', locationId: 'zmart', title: 'Manager', baseWage: 8, reqExperience: 30, reqDependability: 30, reqDegrees: ['junior_college'], uniform: 'business' },
-  // QT Clothing
-  { id: 'qt_janitor', locationId: 'qt_clothing', title: 'Janitor', baseWage: 6, reqExperience: 10, reqDependability: 20, reqDegrees: [], uniform: 'casual' },
+  // QT Clothing (3)
   { id: 'qt_sales', locationId: 'qt_clothing', title: 'Salesperson', baseWage: 8, reqExperience: 30, reqDependability: 30, reqDegrees: [], uniform: 'dress' },
   { id: 'qt_asst', locationId: 'qt_clothing', title: 'Assistant Manager', baseWage: 9, reqExperience: 40, reqDependability: 40, reqDegrees: ['junior_college'], uniform: 'business' },
   { id: 'qt_mgr', locationId: 'qt_clothing', title: 'Manager', baseWage: 12, reqExperience: 50, reqDependability: 50, reqDegrees: ['business_admin'], uniform: 'business' },
-  // Socket City
-  { id: 'sc_clerk', locationId: 'socket_city', title: 'Clerk', baseWage: 6, reqExperience: 10, reqDependability: 20, reqDegrees: [], uniform: 'casual' },
+  // Socket City Appliance (3)
   { id: 'sc_sales', locationId: 'socket_city', title: 'Salesperson', baseWage: 7, reqExperience: 20, reqDependability: 30, reqDegrees: [], uniform: 'dress' },
-  { id: 'sc_repair', locationId: 'socket_city', title: 'Electronics Repairman', baseWage: 11, reqExperience: 40, reqDependability: 40, reqDegrees: ['electronics'], uniform: 'casual' },
+  { id: 'sc_repair', locationId: 'socket_city', title: 'Electronics Repair', baseWage: 11, reqExperience: 40, reqDependability: 40, reqDegrees: ['electronics'], uniform: 'casual' },
   { id: 'sc_mgr', locationId: 'socket_city', title: 'Manager', baseWage: 14, reqExperience: 40, reqDependability: 40, reqDegrees: ['electronics', 'junior_college'], uniform: 'business' },
-  // Hi-Tech U
+  // Hi-Tech University (3)
   { id: 'hu_janitor', locationId: 'hitech_u', title: 'Janitor', baseWage: 5, reqExperience: 10, reqDependability: 10, reqDegrees: [], uniform: 'casual' },
   { id: 'hu_teacher', locationId: 'hitech_u', title: 'Teacher', baseWage: 11, reqExperience: 40, reqDependability: 50, reqDegrees: ['academic'], uniform: 'dress' },
   { id: 'hu_prof', locationId: 'hitech_u', title: 'Professor', baseWage: 20, reqExperience: 50, reqDependability: 60, reqDegrees: ['research'], uniform: 'dress' },
-  // Factory
+  // Factory (9)
   { id: 'fa_janitor', locationId: 'factory', title: 'Janitor', baseWage: 7, reqExperience: 10, reqDependability: 20, reqDegrees: [], uniform: 'casual' },
   { id: 'fa_assem', locationId: 'factory', title: 'Assembly Worker', baseWage: 8, reqExperience: 30, reqDependability: 30, reqDegrees: ['trade_school'], uniform: 'casual' },
   { id: 'fa_sec', locationId: 'factory', title: 'Secretary', baseWage: 9, reqExperience: 40, reqDependability: 40, reqDegrees: ['junior_college'], uniform: 'dress' },
@@ -624,19 +636,19 @@ const CLASSIC_JOBS: JobDefinition[] = [
   { id: 'fa_dmgr', locationId: 'factory', title: 'Department Manager', baseWage: 22, reqExperience: 60, reqDependability: 60, reqDegrees: ['junior_college', 'engineering'], uniform: 'business' },
   { id: 'fa_eng', locationId: 'factory', title: 'Engineer', baseWage: 23, reqExperience: 60, reqDependability: 60, reqDegrees: ['junior_college', 'engineering'], uniform: 'business' },
   { id: 'fa_gm', locationId: 'factory', title: 'General Manager', baseWage: 25, reqExperience: 70, reqDependability: 70, reqDegrees: ['business_admin', 'engineering'], uniform: 'business' },
-  // Bank
+  // Bank (5)
   { id: 'bk_janitor', locationId: 'bank', title: 'Janitor', baseWage: 6, reqExperience: 10, reqDependability: 20, reqDegrees: [], uniform: 'casual' },
   { id: 'bk_teller', locationId: 'bank', title: 'Teller', baseWage: 10, reqExperience: 40, reqDependability: 40, reqDegrees: ['junior_college'], uniform: 'dress' },
   { id: 'bk_asst', locationId: 'bank', title: 'Assistant Manager', baseWage: 14, reqExperience: 50, reqDependability: 50, reqDegrees: ['business_admin'], uniform: 'business' },
   { id: 'bk_mgr', locationId: 'bank', title: 'Manager', baseWage: 19, reqExperience: 60, reqDependability: 60, reqDegrees: ['business_admin'], uniform: 'business' },
-  { id: 'bk_broker', locationId: 'bank', title: 'Broker', baseWage: 22, reqExperience: 70, reqDependability: 70, reqDegrees: ['business_admin', 'academic'], uniform: 'business' },
-  // Black's Market
+  { id: 'bk_broker', locationId: 'bank', title: 'Investment Broker', baseWage: 22, reqExperience: 70, reqDependability: 70, reqDegrees: ['business_admin', 'academic'], uniform: 'business' },
+  // Black's Market (5)
   { id: 'bm_janitor', locationId: 'blacks_market', title: 'Janitor', baseWage: 6, reqExperience: 10, reqDependability: 10, reqDegrees: [], uniform: 'casual' },
   { id: 'bm_checker', locationId: 'blacks_market', title: 'Checker', baseWage: 8, reqExperience: 20, reqDependability: 20, reqDegrees: [], uniform: 'casual' },
   { id: 'bm_butcher', locationId: 'blacks_market', title: 'Butcher', baseWage: 12, reqExperience: 30, reqDependability: 30, reqDegrees: ['trade_school'], uniform: 'casual' },
   { id: 'bm_asst', locationId: 'blacks_market', title: 'Assistant Manager', baseWage: 15, reqExperience: 40, reqDependability: 40, reqDegrees: ['junior_college'], uniform: 'dress' },
   { id: 'bm_mgr', locationId: 'blacks_market', title: 'Manager', baseWage: 18, reqExperience: 50, reqDependability: 50, reqDegrees: ['business_admin'], uniform: 'business' },
-  // Rent Office
+  // Rent Office (2)
   { id: 'ro_grounds', locationId: 'rent_office', title: 'Groundskeeper', baseWage: 7, reqExperience: 10, reqDependability: 20, reqDegrees: [], uniform: 'casual' },
   { id: 'ro_mgr', locationId: 'rent_office', title: 'Apartment Manager', baseWage: 9, reqExperience: 30, reqDependability: 30, reqDegrees: ['junior_college'], uniform: 'casual' },
 ];
@@ -882,7 +894,7 @@ const CLASSIC_FRESH_FOOD: StoreItemDefinition[] = [
   { id: 'fresh_2', name: 'Food for 2 Weeks', category: 'fresh_food', basePrice: 100, happiness: 2, units: 2, description: '2 weeks of groceries (+2 Happiness on first food purchase).' },
   { id: 'fresh_4', name: 'Food for 4 Weeks', category: 'fresh_food', basePrice: 190, happiness: 4, units: 4, description: '4 weeks bulk groceries (+4 Happiness on first food purchase).' },
   { id: 'lottery_10', name: '10 Lottery Tickets', category: 'lottery', basePrice: 10, fixedPrice: true, happiness: 2, units: 10, description: 'Chance to win $200, $500, or $5,000 jackpot next week! (+2 Hap first pack).' },
-  { id: 'newspaper', name: 'Daily Gazette', category: 'newspaper', basePrice: 1, fixedPrice: true, happiness: 0, description: 'Read headlines & insider market/stock trend signals (costs 1 hr).' },
+  { id: 'newspaper', name: 'Newspaper', category: 'newspaper', basePrice: 1, fixedPrice: true, happiness: 0, description: 'Read Daily ☆ News headlines & market trends (costs 1 hr).' },
 ];
 
 const MODERN_FRESH_FOOD: StoreItemDefinition[] = [
@@ -938,7 +950,7 @@ export const EDITIONS: Record<EditionId, EditionDefinition> = {
     banditName: 'Wild Willy',
     barrelTitle: 'Wearing a Wooden Barrel!',
     barrelDesc: 'Your clothes completely wore out! You cannot work anywhere until you pick up fresh clothes at QT Clothing or Z-Mart.',
-    newspaperName: 'The Fast Lane Gazette',
+    newspaperName: 'Daily ☆ News',
     locations: CLASSIC_LOCATIONS,
     locationOrder: LOCATION_ORDER,
     degrees: CLASSIC_DEGREES,

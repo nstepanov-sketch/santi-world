@@ -14,6 +14,7 @@ import {
 import { soundEngine } from './audio/soundEngine';
 import { AudioMixerPopover } from './components/AudioMixerPopover';
 import { BuildingInteriorModal } from './components/BuildingInteriorModal';
+import { ClassicBoard } from './components/ClassicBoard';
 import { EventModal } from './components/EventModal';
 import { GameBoard, type LiveActorMotion } from './components/GameBoard';
 import { MainMenu } from './components/MainMenu';
@@ -38,6 +39,7 @@ import {
   type SavedGameRecord,
 } from './firebase/cloudService';
 import { planAITurn, runAITurn, type AITurnPlan } from './game/ai';
+import { CLASSIC_STOP_COORDS, sampleClassicCurve } from './game/classicPath';
 import { EDITIONS } from './game/editions';
 import {
   createNewGame,
@@ -74,6 +76,7 @@ export function App() {
   const [interiorSpeech, setInteriorSpeech] = useState('');
   const [statusMessage, setStatusMessage] = useState('Welcome to the Fast Lane! Click any storefront to begin.');
   const [drawerTab, setDrawerTab] = useState<'goals' | 'inventory' | 'log' | null>(null);
+  const [classicStatusOverlay, setClassicStatusOverlay] = useState<'stats' | 'goals' | null>(null);
   const [saveBadge, setSaveBadge] = useState<string | null>(null);
   const [actorMotion, setActorMotion] = useState<LiveActorMotion | null>(null);
   const [aiSpeed, setAiSpeed] = useState<1 | 2>(1);
@@ -84,7 +87,7 @@ export function App() {
   const animTimerRef = useRef<number | null>(null);
   const animRunIdRef = useRef(0);
   const aiSpeedRef = useRef<1 | 2>(1);
-  const spokenModalIdRef = useRef<string | null>(null);
+  const sfxModalIdRef = useRef<string | null>(null);
 
   // 1. Auth & Private Allowlist Gate
   useEffect(() => {
@@ -220,32 +223,72 @@ export function App() {
     };
   }, []);
 
-  // Trigger studio voice clips & rich SFX whenever iconic event modals pop!
+  // Pure musical SFX stingers for major turn events (ZERO TTS robots!)
   useEffect(() => {
     const modal = gameState?.pendingModals[0];
-    if (!modal || spokenModalIdRef.current === modal.id) return;
-    spokenModalIdRef.current = modal.id;
-    if (modal.kind === 'wild_willy') {
-      soundEngine.playSfx('willy');
-      soundEngine.speak('Wild Willy', 'willy');
-    } else if (modal.kind === 'barrel') {
-      soundEngine.playSfx('barrel');
-      soundEngine.speak('barrel', 'narrator');
-    } else if (modal.kind === 'victory') {
-      soundEngine.playSfx('victory');
-      soundEngine.speak('Congratulations! You won!', 'narrator');
-    } else if (modal.kind === 'weekend') {
-      soundEngine.playSfx('weekend');
-      soundEngine.speak('Oh, what a weekend!', 'narrator');
-    } else if (modal.kind === 'diploma') {
-      soundEngine.playSfx('graduate');
-      soundEngine.speak('Congratulations on earning your diploma!', 'professor');
-    }
+    if (!modal || sfxModalIdRef.current === modal.id) return;
+    sfxModalIdRef.current = modal.id;
+    if (modal.kind === 'wild_willy') soundEngine.playSfx('willy');
+    else if (modal.kind === 'barrel') soundEngine.playSfx('barrel');
+    else if (modal.kind === 'victory') soundEngine.playSfx('victory');
+    else if (modal.kind === 'weekend') soundEngine.playSfx('weekend');
+    else if (modal.kind === 'diploma') soundEngine.playSfx('graduate');
   }, [gameState?.pendingModals]);
 
+  // Global keyboard shortcuts: ESC exits popups / interiors cleanly, F4 = Stats, F6 = Goals!
+  useEffect(() => {
+    if (!gameState) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (drawerTab) {
+          e.preventDefault();
+          setDrawerTab(null);
+          return;
+        }
+        if (classicStatusOverlay) {
+          e.preventDefault();
+          setClassicStatusOverlay(null);
+          return;
+        }
+        const top = gameState.pendingModals[0];
+        if (top) {
+          e.preventDefault();
+          const next = dismissTopModal(gameState);
+          setGameState(next);
+          if (getActivePlayer(next).isAI && next.pendingModals.length === 0 && !next.gameEnded) {
+            playLiveAITurn(next);
+          } else if (activeRoomId && !next.gameEnded && activeRoom?.status === 'playing') {
+            syncOnlineRoomGameState(activeRoomId, next).catch(() => {});
+          }
+          return;
+        }
+        const active = getActivePlayer(gameState);
+        if (active.insideLocation && !active.isAI && !activeAIPlan && !actorMotion) {
+          e.preventDefault();
+          const res = leaveLocation(gameState);
+          if (res.sfx) soundEngine.playSfx(res.sfx);
+          commitState(res.state, res.message);
+        }
+      } else if (e.key === 'F4' && gameState.edition === 'classic') {
+        e.preventDefault();
+        setClassicStatusOverlay((cur) => (cur === 'stats' ? null : 'stats'));
+      } else if (e.key === 'F6' && gameState.edition === 'classic') {
+        e.preventDefault();
+        setClassicStatusOverlay((cur) => (cur === 'goals' ? null : 'goals'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   /**
-   * Smoothly animates any player's full-body sprite along the continuous cobblestone sidewalk
-   * from `fromLoc` to `toLoc` using requestAnimationFrame + rhythmic shoe footsteps!
+   * Smoothly animates a player's token along either the winding curved 5K Classic road
+   * OR the Modern cobblestone sidewalk loop with rhythmic step SFX!
    */
   const animateSidewalkWalk = (
     runId: number,
@@ -253,11 +296,13 @@ export function App() {
     fromLoc: LocationId,
     toLoc: LocationId,
     speedMult: number,
+    targetEdition: EditionId,
     onDone: () => void
   ) => {
     const waypoints = buildWalkWaypoints(fromLoc, toLoc);
+    const stopCoords = targetEdition === 'classic' ? CLASSIC_STOP_COORDS : SIDEWALK_COORDS;
     if (waypoints.length <= 1) {
-      const pt = SIDEWALK_COORDS[toLoc];
+      const pt = stopCoords[toLoc];
       setActorMotion({
         playerId,
         x: pt.x,
@@ -271,16 +316,19 @@ export function App() {
     }
 
     const hops = waypoints.length - 1;
-    const durationMs = Math.max(280, Math.round((hops * 230) / speedMult));
+    const durationMs = Math.max(300, Math.round((hops * 240) / speedMult));
     const startTs = performance.now();
     let lastFootstepTs = startTs - 120;
-    const stepInterval = Math.round(170 / speedMult);
+    const stepInterval = Math.round(175 / speedMult);
 
     const frame = (now: number) => {
       if (animRunIdRef.current !== runId) return;
       const elapsed = now - startTs;
       const t = Math.min(1, elapsed / durationMs);
-      const sample = sampleWalkPolyline(waypoints, t);
+      const sample =
+        targetEdition === 'classic'
+          ? sampleClassicCurve(fromLoc, toLoc, t)
+          : sampleWalkPolyline(waypoints, t);
 
       if (now - lastFootstepTs >= stepInterval && t < 0.96) {
         soundEngine.playSfx('footstep');
@@ -308,8 +356,8 @@ export function App() {
   };
 
   /**
-   * Choreographs Jones's turn LIVE on the town diorama so you actually watch him
-   * stride around the sidewalk loop, visit buildings, tick the clock, and pop speech bubbles!
+   * Choreographs Jones's turn LIVE on the town board so you watch his marble roll
+   * along the winding road while goofy animated Jones jogs around town!
    */
   const playLiveAITurn = (startState: GameState) => {
     const plan = planAITurn(startState, false);
@@ -337,7 +385,6 @@ export function App() {
       setActiveAIPlan(null);
 
       let resolved = plan.finalState;
-      // If another AI follows immediately (multi-AI edge case), finish synchronously
       let guard = 0;
       while (
         getActivePlayer(resolved).isAI &&
@@ -358,6 +405,8 @@ export function App() {
       persistState(resolved).catch(() => {});
     };
 
+    const stopCoords = startState.edition === 'classic' ? CLASSIC_STOP_COORDS : SIDEWALK_COORDS;
+
     const runStep = () => {
       if (animRunIdRef.current !== runId) return;
       if (stepIndex >= plan.steps.length) {
@@ -367,28 +416,36 @@ export function App() {
       const step = plan.steps[stepIndex];
       const speed = aiSpeedRef.current;
       const edCur = EDITIONS[startState.edition];
-      setStatusMessage(`${plan.aiPlayerName} walking to ${edCur.locations[step.locationId].shortName}…`);
+      setStatusMessage(`${plan.aiPlayerName} heading to ${edCur.locations[step.locationId].shortName}…`);
 
-      animateSidewalkWalk(runId, plan.aiPlayerId, step.fromLocation, step.locationId, speed, () => {
-        if (animRunIdRef.current !== runId) return;
-        const pt = SIDEWALK_COORDS[step.locationId];
-        setGameState(step.stateAfter);
-        setStatusMessage(`${plan.aiPlayerName}: ${step.bubbleText}`);
-        if (step.sfx) soundEngine.playSfx(step.sfx);
-        setActorMotion({
-          playerId: plan.aiPlayerId,
-          x: pt.x,
-          y: pt.y,
-          facingLeft: step.locationId === 'factory' || step.locationId === 'bank' || step.locationId === 'blacks_market',
-          isWalking: false,
-          activeLocation: step.locationId,
-          bubbleText: step.bubbleText,
-        });
+      animateSidewalkWalk(
+        runId,
+        plan.aiPlayerId,
+        step.fromLocation,
+        step.locationId,
+        speed,
+        startState.edition,
+        () => {
+          if (animRunIdRef.current !== runId) return;
+          const pt = stopCoords[step.locationId];
+          setGameState(step.stateAfter);
+          setStatusMessage(`${plan.aiPlayerName}: ${step.bubbleText}`);
+          if (step.sfx) soundEngine.playSfx(step.sfx);
+          setActorMotion({
+            playerId: plan.aiPlayerId,
+            x: pt.x,
+            y: pt.y,
+            facingLeft: step.locationId === 'factory' || step.locationId === 'bank' || step.locationId === 'blacks_market',
+            isWalking: false,
+            activeLocation: step.locationId,
+            bubbleText: step.bubbleText,
+          });
 
-        stepIndex += 1;
-        const pauseMs = Math.round(980 / aiSpeedRef.current);
-        animTimerRef.current = window.setTimeout(runStep, pauseMs);
-      });
+          stepIndex += 1;
+          const pauseMs = Math.round(980 / aiSpeedRef.current);
+          animTimerRef.current = window.setTimeout(runStep, pauseMs);
+        }
+      );
     };
 
     animTimerRef.current = window.setTimeout(runStep, 260);
@@ -594,10 +651,11 @@ export function App() {
   const handleSelectLocation = (locId: LocationId) => {
     if (!isMyTurn || actorMotion || activeAIPlan) return;
     soundEngine.unlock();
+    setClassicStatusOverlay(null);
 
-    // Quick-reject closed rent office or wrong apartment without wasting walk animation
+    // Quick-reject wrong apartment cleanly; in Classic mode, let Rent Office open its authentic "OFFICE CLOSED" porch!
     if (
-      (locId === 'rent_office' && !isRentOfficeOpen(gameState, activePlayer)) ||
+      (locId === 'rent_office' && gameState.edition !== 'classic' && !isRentOfficeOpen(gameState, activePlayer)) ||
       (locId === 'low_cost_housing' && activePlayer.apartment !== 'low_cost') ||
       (locId === 'security_apts' && activePlayer.apartment !== 'security')
     ) {
@@ -609,13 +667,26 @@ export function App() {
 
     const commitArrival = () => {
       setActorMotion(null);
+      // In Classic mode, clicking a closed Rent Office shows the authentic "OFFICE CLOSED" porch without failing!
+      if (
+        gameState.edition === 'classic' &&
+        locId === 'rent_office' &&
+        !isRentOfficeOpen(gameState, activePlayer)
+      ) {
+        const next = JSON.parse(JSON.stringify(gameState)) as GameState;
+        const p = getActivePlayer(next);
+        p.location = 'rent_office';
+        p.insideLocation = true;
+        soundEngine.playSfx('click');
+        setInteriorSpeech('Office Closed! Rent Office opens on Week ' + Math.ceil(next.week / 4) * 4 + '.');
+        commitState(next, `Rent Office is closed until Week ${Math.ceil(next.week / 4) * 4}.`);
+        return;
+      }
+
       const res = moveAndEnterLocation(gameState, locId);
       if (res.sfx) soundEngine.playSfx(res.sfx);
       if (res.ok) {
         setInteriorSpeech(res.message);
-        if (res.voiceQuote) {
-          soundEngine.speak(res.voiceQuote, ed.locations[locId].clerkVoice);
-        }
         commitState(res.state, res.message);
       } else {
         setStatusMessage(res.message);
@@ -629,10 +700,18 @@ export function App() {
 
     const runId = ++animRunIdRef.current;
     setStatusMessage(`Walking to ${ed.locations[locId].shortName}…`);
-    animateSidewalkWalk(runId, activePlayer.id, activePlayer.location, locId, 1.35, () => {
-      if (animRunIdRef.current !== runId) return;
-      animTimerRef.current = window.setTimeout(commitArrival, 80);
-    });
+    animateSidewalkWalk(
+      runId,
+      activePlayer.id,
+      activePlayer.location,
+      locId,
+      1.35,
+      gameState.edition,
+      () => {
+        if (animRunIdRef.current !== runId) return;
+        animTimerRef.current = window.setTimeout(commitArrival, 80);
+      }
+    );
   };
 
   const handleBuildingAction = (res: ActionResult) => {
@@ -640,7 +719,6 @@ export function App() {
   };
 
   const handleLeaveBuilding = () => {
-    soundEngine.stopVoice();
     const res = leaveLocation(gameState);
     if (res.sfx) soundEngine.playSfx(res.sfx);
     commitState(res.state, res.message);
@@ -649,7 +727,7 @@ export function App() {
   const handleEndTurn = () => {
     if (!isMyTurn || actorMotion || activeAIPlan) return;
     soundEngine.unlock();
-    soundEngine.stopVoice();
+    setClassicStatusOverlay(null);
     const res = endPlayerTurn(gameState);
     if (res.state.pendingModals.length === 0) {
       soundEngine.playSfx('weekend');
@@ -658,7 +736,6 @@ export function App() {
   };
 
   const handleDismissModal = () => {
-    soundEngine.stopVoice();
     const next = dismissTopModal(gameState);
     setGameState(next);
     if (
@@ -673,6 +750,122 @@ export function App() {
       syncOnlineRoomGameState(activeRoomId, next).catch(() => {});
     }
   };
+
+  // =========================================================================
+  // FULL-VIEWPORT 5K FAITHFUL CLASSIC 1991 EDITION!
+  // =========================================================================
+  if (gameState.edition === 'classic') {
+    const econPct = Math.round((1 + gameState.economyReading / 60) * 100);
+    return (
+      <div className="c5k-app-shell">
+        {/* Ultra-Slim Classic Sierra Top Bar (gives 96%+ of 2560x1440 / 5K screen to the Board!) */}
+        <header className="c5k-topbar">
+          <div className="c5k-topbar-left">
+            <button
+              type="button"
+              className="btn btn-outline btn-xs"
+              onClick={() => {
+                cancelAnimations();
+                setClassicStatusOverlay(null);
+                setGameState(null);
+                setActiveRoomId(null);
+              }}
+              title="Back to Main Menu"
+            >
+              <ArrowLeft size={14} /> <span className="desktop-only">Menu</span>
+            </button>
+
+            <span className="c5k-top-player">
+              <strong>{activePlayer.name}</strong>
+              <span className="desktop-only" style={{ color: '#cbd5e1', marginLeft: 6 }}>
+                {activePlayer.job ? `${activePlayer.job.title} ($${activePlayer.job.wage}/hr)` : 'Unemployed'}
+              </span>
+            </span>
+
+            {gameState.mode === 'online' && (
+              <span className={`pill ${isMyTurn ? 'pill-sage' : 'pill-amber'}`}>
+                {isMyTurn ? 'Your Turn' : 'Watching Live'}
+              </span>
+            )}
+          </div>
+
+          <div className="c5k-topbar-right">
+            <span className="c5k-top-chip mono">
+              Cash <strong style={{ color: '#86efac' }}>${activePlayer.cash.toLocaleString()}</strong>
+            </span>
+            <span className="c5k-top-chip mono desktop-only">
+              Bank <strong>${activePlayer.bankBalance.toLocaleString()}</strong>
+            </span>
+            <span className="c5k-top-chip mono desktop-only">
+              Econ <strong>{econPct}%</strong>
+            </span>
+            {saveBadge && (
+              <span className="pill pill-teal desktop-only">
+                <Cloud size={11} /> {saveBadge}
+              </span>
+            )}
+            <button
+              type="button"
+              className={`btn btn-xs ${classicStatusOverlay === 'stats' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setClassicStatusOverlay((v) => (v === 'stats' ? null : 'stats'))}
+              title="Statistics (F4)"
+            >
+              Stats
+            </button>
+            <button
+              type="button"
+              className={`btn btn-xs ${classicStatusOverlay === 'goals' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setClassicStatusOverlay((v) => (v === 'goals' ? null : 'goals'))}
+              title="Goals Progress (F6)"
+            >
+              <Sparkles size={13} /> Goals ({progress.overallPct}%)
+            </button>
+            <AudioMixerPopover compact />
+          </div>
+        </header>
+
+        <main className="c5k-main-stage">
+          <ClassicBoard
+            state={gameState}
+            canAct={isMyTurn && !activePlayer.insideLocation && !topModal && !actorMotion && !activeAIPlan && !classicStatusOverlay}
+            isMyTurn={isMyTurn}
+            actorMotion={actorMotion}
+            aiPlayback={
+              activeAIPlan
+                ? {
+                    aiName: activeAIPlan.aiPlayerName,
+                    speed: aiSpeed,
+                    onToggleSpeed: () => {
+                      const nextSpd: 1 | 2 = aiSpeed === 1 ? 2 : 1;
+                      aiSpeedRef.current = nextSpd;
+                      setAiSpeed(nextSpd);
+                    },
+                    onSkip: skipLiveAITurn,
+                  }
+                : null
+            }
+            statusMessage={statusMessage}
+            interiorSpeech={interiorSpeech}
+            topModal={topModal}
+            statusOverlay={classicStatusOverlay}
+            alerts={alerts}
+            onSelectLocation={handleSelectLocation}
+            onBuildingAction={handleBuildingAction}
+            onLeaveBuilding={handleLeaveBuilding}
+            onEndTurn={handleEndTurn}
+            onDismissModal={handleDismissModal}
+            onReturnToMenu={() => {
+              cancelAnimations();
+              setClassicStatusOverlay(null);
+              setGameState(null);
+              setActiveRoomId(null);
+            }}
+            onSetStatusOverlay={setClassicStatusOverlay}
+          />
+        </main>
+      </div>
+    );
+  }
 
   const interiorElement =
     activePlayer.insideLocation && isMyTurn && !topModal && !activeAIPlan ? (

@@ -34,8 +34,10 @@ export interface NewPlayerInput {
   name: string;
   email?: string;
   avatarId: 'avatar_player1' | 'avatar_player2' | 'jones_rival';
+  classicCharacterId?: 1 | 2 | 3 | 4;
   accentColor: string;
   isAI: boolean;
+  aiDifficulty?: 'easy' | 'fair' | 'hard';
   goals: PlayerGoals;
 }
 
@@ -239,12 +241,14 @@ export function createInitialStocks(edition: EditionId): Record<StockId, StockSt
 
 export function createInitialPlayer(input: NewPlayerInput, edition: EditionId): PlayerState {
   return {
-    id: input.id,
+    id: input.id || uid('p'),
     name: input.name,
     email: input.email,
     avatarId: input.avatarId,
+    classicCharacterId: input.classicCharacterId,
     accentColor: input.accentColor,
     isAI: input.isAI,
+    aiDifficulty: input.aiDifficulty,
     goals: {
       wealth: clamp(input.goals.wealth, 10, 100),
       happiness: clamp(input.goals.happiness, 10, 100),

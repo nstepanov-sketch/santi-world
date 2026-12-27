@@ -256,7 +256,8 @@ export function planAITurn(initialState: GameState, includeSummaryModal = false)
           }
         }
         let studied = 0;
-        const maxSessions = me().job ? 3 : 5;
+        const diff = me().aiDifficulty || 'fair';
+        const maxSessions = diff === 'easy' ? 2 : diff === 'hard' ? (me().job ? 4 : 6) : me().job ? 3 : 5;
         while (stillMyTurn() && studied < maxSessions && me().hoursRemaining >= 6) {
           const r = studyDegree(s, activeDeg);
           s = r.state;
@@ -314,9 +315,11 @@ export function planAITurn(initialState: GameState, includeSummaryModal = false)
   if (stillMyTurn() && me().job && meetsUniformRequirement(me(), me().job!.uniform) && me().hoursRemaining >= 6) {
     const workLoc = me().job!.locationId;
     const fromLoc = me().location;
+    const diff = me().aiDifficulty || 'fair';
+    const maxShifts = diff === 'easy' ? 4 : diff === 'hard' ? 10 : 8;
     s = goTo(s, workLoc);
     if (stillMyTurn() && me().insideLocation && me().location === workLoc) {
-      const r = workShift(s, 8);
+      const r = workShift(s, maxShifts);
       s = r.state;
       if (r.ok) recordStep(fromLoc, workLoc, `Worked shifts as ${me().job!.title}`, 'work');
     }

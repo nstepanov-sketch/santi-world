@@ -79,6 +79,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [avatarId, setAvatarId] = useState<'avatar_player1' | 'avatar_player2'>(
     email === 'sirenka@gmail.com' ? 'avatar_player1' : 'avatar_player2'
   );
+  const [classicCharId, setClassicCharId] = useState<1 | 2 | 3 | 4>(
+    email === 'sirenka@gmail.com' ? 2 : 1
+  );
+  const [aiDifficulty, setAiDifficulty] = useState<'easy' | 'fair' | 'hard'>('fair');
   const [goals, setGoals] = useState<PlayerGoals>({
     wealth: 50,
     happiness: 50,
@@ -103,6 +107,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [newLabel, setNewLabel] = useState('');
 
+  React.useEffect(() => {
+    if (!accessOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccessOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [accessOpen]);
+
   const ed = EDITIONS[edition];
 
   const applyPreset = (val: number) => {
@@ -116,6 +129,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         name: playerName.trim() || defaultName,
         email,
         avatarId,
+        classicCharacterId: classicCharId,
         accentColor: '#0f6b64',
         isAI: false,
         goals,
@@ -128,6 +142,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         avatarId: 'jones_rival',
         accentColor: '#b4690e',
         isAI: true,
+        aiDifficulty,
         goals,
       });
     }
@@ -146,6 +161,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         id: 'local_p1',
         name: hotseatNames[0].trim() || 'Player 1',
         avatarId: 'avatar_player2',
+        classicCharacterId: 1,
         accentColor: '#0f6b64',
         isAI: false,
         goals,
@@ -154,6 +170,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         id: 'local_p2',
         name: hotseatNames[1].trim() || 'Player 2',
         avatarId: 'avatar_player1',
+        classicCharacterId: 2,
         accentColor: '#be123c',
         isAI: false,
         goals,
@@ -166,6 +183,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         avatarId: 'jones_rival',
         accentColor: '#b4690e',
         isAI: true,
+        aiDifficulty,
         goals,
       });
     }
@@ -384,25 +402,65 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
-                Choose Avatar
+                {edition === 'classic' ? 'Select Your Classic Character' : 'Choose Avatar'}
               </label>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {(['avatar_player1', 'avatar_player2'] as const).map((av) => (
-                  <button
-                    key={av}
-                    type="button"
-                    className={`btn btn-sm ${avatarId === av ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => setAvatarId(av)}
-                  >
-                    <img
-                      src={`/assets/portraits/${av}.webp`}
-                      alt={av}
-                      style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }}
-                    />
-                    {av === 'avatar_player1' ? 'Portrait A' : 'Portrait B'}
-                  </button>
-                ))}
-              </div>
+              {edition === 'classic' ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                  {(
+                    [
+                      { id: 1, label: 'Cool Guy', bg: '#dbeafe', dot: '#22c55e' },
+                      { id: 2, label: 'Pink Tee', bg: '#fef9c3', dot: '#ef4444' },
+                      { id: 3, label: 'Classic Dad', bg: '#f3e8ff', dot: '#3b82f6' },
+                      { id: 4, label: 'Sunny', bg: '#ccfbf1', dot: '#f59e0b' },
+                    ] as const
+                  ).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setClassicCharId(c.id)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: '6px 4px',
+                        borderRadius: 10,
+                        border: classicCharId === c.id ? '2.5px solid #0f6b64' : '1.5px solid var(--border-strong)',
+                        background: c.bg,
+                        boxShadow: classicCharId === c.id ? '0 0 0 2px rgba(15,107,100,0.22)' : 'none',
+                      }}
+                    >
+                      <img
+                        src={`/assets/classic/char_${c.id}.webp`}
+                        alt={c.label}
+                        style={{ height: 58, width: 'auto', objectFit: 'contain' }}
+                      />
+                      <span style={{ fontSize: '0.7rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.dot, display: 'inline-block' }} />
+                        {c.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: 10 }}>
+                  {(['avatar_player1', 'avatar_player2'] as const).map((av) => (
+                    <button
+                      key={av}
+                      type="button"
+                      className={`btn btn-sm ${avatarId === av ? 'btn-primary' : 'btn-outline'}`}
+                      onClick={() => setAvatarId(av)}
+                    >
+                      <img
+                        src={`/assets/portraits/${av}.webp`}
+                        alt={av}
+                        style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }}
+                      />
+                      {av === 'avatar_player1' ? 'Portrait A' : 'Portrait B'}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -425,11 +483,31 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             ))}
           </div>
 
-          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 16 }}>
+          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', marginTop: 16 }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.88rem', fontWeight: 700 }}>
               <input type="checkbox" checked={includeAI} onChange={(e) => setIncludeAI(e.target.checked)} />
-              Include Rival AI ({ed.rivalName})
+              Challenge {ed.rivalName} (AI)
             </label>
+            {includeAI && (
+              <div style={{ display: 'inline-flex', gap: 4, background: 'var(--bg-warm)', padding: 3, borderRadius: 9 }}>
+                {(
+                  [
+                    { id: 'easy', label: 'Take It Easy' },
+                    { id: 'fair', label: 'Play Fair' },
+                    { id: 'hard', label: 'Go For Broke' },
+                  ] as const
+                ).map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={`btn btn-xs ${aiDifficulty === d.id ? 'btn-primary' : 'btn-ghost'}`}
+                    onClick={() => setAiDifficulty(d.id)}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.88rem', fontWeight: 700 }}>
               <input type="checkbox" checked={fastLanePlus} onChange={(e) => setFastLanePlus(e.target.checked)} />
               Fast Lane+ QoL (travel previews, smart alerts, bulk stock trade)
