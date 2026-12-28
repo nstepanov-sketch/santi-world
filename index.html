@@ -193,6 +193,10 @@
     .card-nb { background: linear-gradient(145deg, #2563eb 0%, #06b6d4 52%, #0f766e 100%); }
     .card-draw { background: linear-gradient(145deg, #9333ea 0%, #ec4899 54%, #701a75 100%); }
     .card-grav { background: linear-gradient(145deg, #1d4ed8 0%, #0284c7 52%, #0f172a 100%); }
+    .card-brick { background: linear-gradient(145deg, #0d9488 0%, #df6c60 56%, #7c2d12 100%); }
+    @media (min-width: 680px) {
+      .card-brick { grid-column: 1 / -1; min-height: 158px; }
+    }
 
     .card-glow {
       position: absolute;
@@ -506,6 +510,34 @@
           <div class="card-foot">
             <span class="play-cta">▶ Играть!</span>
             <span class="card-stat mono">12 миров • 8 стилей</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 5. Brickcraft 3D Studio (Town & Technic + iOS Camera Cloud Inventory) -->
+      <a class="game-card card-brick" href="https://brickcraft-cloud-635576832109.us-east1.run.app/">
+        <div class="card-glow"></div>
+        <div class="card-top">
+          <span class="card-chip">3D • Техник • Облако</span>
+          <div class="card-art">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+              <rect x="10" y="38" width="60" height="34" rx="8" fill="#f2efe7" stroke="#fff" stroke-width="2.2"/>
+              <rect x="16" y="26" width="14" height="12" rx="4" fill="#df6c60" stroke="#fff" stroke-width="2"/>
+              <rect x="34" y="26" width="14" height="12" rx="4" fill="#df6c60" stroke="#fff" stroke-width="2"/>
+              <rect x="52" y="26" width="14" height="12" rx="4" fill="#df6c60" stroke="#fff" stroke-width="2"/>
+              <circle cx="68" cy="60" r="19" fill="#596068" stroke="#fff" stroke-width="2.6"/>
+              <circle cx="68" cy="60" r="11" fill="#f2c12c"/>
+              <rect x="65" y="54" width="6" height="12" rx="2" fill="#272521"/>
+              <rect x="62" y="57" width="12" height="6" rx="2" fill="#272521"/>
+            </svg>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Бриккрафт 3D</h2>
+          <p class="card-desc">Строй город и шестерёнки Техник в 3D, сканируй фото своих кубиков с iPhone и сохраняй в облако!</p>
+          <div class="card-foot">
+            <span class="play-cta">▶ Строить!</span>
+            <span class="card-stat mono">Фото • Diff • XML</span>
           </div>
         </div>
       </a>

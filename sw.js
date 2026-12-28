@@ -1,4 +1,4 @@
-const CACHE_NAME = "santi-world-v5";
+const CACHE_NAME = "santi-world-v6";
 
 const CORE = [
   "./",
